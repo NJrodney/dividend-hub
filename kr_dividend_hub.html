@@ -678,8 +678,10 @@ function load() {
 
 // ── 서버에서 JSON 자동 로드 ────────────────────────────────
 async function autoLoadJsonFromServer() {
-  // 로컬스토리지에 이미 데이터가 있으면 스킵
-  if (STATE.allStocks && Object.keys(STATE.allStocks).length > 0) return;
+  // allStocks가 없거나 비어있으면 서버에서 로드
+  const needsLoad = !STATE.allStocks || Object.keys(STATE.allStocks).length === 0
+    || STATE.allStocksSource === 'server';
+  if (!needsLoad) return;
 
   const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5000' : window.location.origin;
@@ -713,27 +715,41 @@ async function autoLoadJsonFromServer() {
         const divs = data.dividends || data;
         for (const [name, d] of Object.entries(divs)) {
           if (!STATE.stocks[name]) STATE.stocks[name] = {};
-          if (d.dps_history) STATE.stocks[name].dps = d.dps_history;
-          if (d.years)       STATE.stocks[name].yrs = d.years;
-          if (d.highdiv)     STATE.stocks[name].highdiv = true;
+          const s = STATE.stocks[name];
+
+          // years_data 구조: { "2020": { dps, div_yield, stk_price }, ... }
+          if (d.years_data) {
+            const years = Object.keys(d.years_data).map(Number).sort();
+            s.yrs = years;
+            s.dps = years.map(y => d.years_data[y]?.dps ?? 0);
+            s.dy  = years.map(y => d.years_data[y]?.div_yield ?? 0);
+          }
+          // 기타 필드
+          if (d.stock_code) s.code     = d.stock_code;
+          if (d.highdiv)    s.highdiv  = true;
+          if (d.sector)     s.sector   = d.sector;
+          if (d.stock_type) s.stock_type = d.stock_type;
         }
       }
       // market_data.json 처리
+      // 구조: { "종목명": { c, d, y, pl, hd, mk, cp, cp_date }, ... }
       else if (f.key === 'market') {
+        // 최상위가 바로 종목 데이터 (market 키 없음)
         const market = data.market || data;
         STATE.allStocks = {};
         for (const [name, m] of Object.entries(market)) {
+          if (typeof m !== 'object' || !m.c) continue; // 메타 필드 스킵
           STATE.allStocks[name] = {
-            c:  m.c,
-            y:  [m.y],
-            mk: m.mk,
-            cp: m.cp,
-            py: m.y,
-            hd: m.hd,
+            c:  m.c,          // 종목코드
+            y:  [m.d ?? 0],   // 배당수익률 (d 필드)
+            mk: m.mk,         // 시장구분
+            cp: m.cp ?? m.pl, // 현재가 (cp 또는 pl)
+            py: m.d ?? 0,     // 공시 배당수익률
+            hd: m.hd,         // 분리과세 여부
           };
         }
-        STATE.allStocksSource    = 'server';
-        STATE.allStocksLoadedAt  = new Date().toLocaleString('ko-KR');
+        STATE.allStocksSource   = 'server';
+        STATE.allStocksLoadedAt = new Date().toLocaleString('ko-KR');
       }
       loaded++;
     } catch(e) {
