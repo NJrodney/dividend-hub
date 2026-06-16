@@ -1,0 +1,322 @@
+"""
+US Dividend Hub - 로컬 백엔드 서버
+실행: python server.py
+접속: http://localhost:5000
+"""
+
+from flask import Flask, jsonify, request, send_from_directory
+from flask_cors import CORS
+import yfinance as yf
+import time
+import threading
+import os
+from datetime import datetime, timedelta
+
+app = Flask(__name__)
+CORS(app)
+
+# HTML 파일이 있는 폴더 (server.py와 같은 폴더)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# ── 캐시 (같은 종목 반복 조회 방지, 15분 유효) ──────────
+_cache = {}
+_cache_lock = threading.Lock()
+CACHE_TTL = 900  # 15분
+
+def get_cached(ticker):
+    with _cache_lock:
+        if ticker in _cache:
+            data, ts = _cache[ticker]
+            if time.time() - ts < CACHE_TTL:
+                return data
+    return None
+
+def set_cached(ticker, data):
+    with _cache_lock:
+        _cache[ticker] = (data, time.time())
+
+
+# ── 단일 종목 데이터 조회 ────────────────────────────────
+def fetch_quote(symbol):
+    cached = get_cached(symbol)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(symbol)
+
+        # 가격: 5일치로 넉넉히 가져와서 NaN 제거 후 마지막 유효값 사용
+        hist = t.history(period='5d', auto_adjust=True)
+        hist_clean = hist['Close'].dropna()
+        price = round(float(hist_clean.iloc[-1]), 2) if not hist_clean.empty else None
+        prev  = round(float(hist_clean.iloc[-2]), 2) if len(hist_clean) >= 2 else None
+        change    = round(price - prev, 2)            if price and prev else None
+        changePct = round((price - prev)/prev*100, 2) if price and prev else None
+        # 주식분할 감지: 등락률이 ±50% 초과이면 분할/병합으로 간주하고 당일 데이터만 사용
+        if changePct and abs(changePct) > 50:
+            change    = None
+            changePct = None
+
+        # 1년 / 5년 주가 상승률 계산 (토탈 리턴 분석용)
+        try:
+            hist1y = t.history(period='1y', auto_adjust=True)
+            hist1y_clean = hist1y['Close'].dropna()
+            price_1y_ago  = round(float(hist1y_clean.iloc[0]), 2) if not hist1y_clean.empty else None
+            price_cagr_1y = round((price / price_1y_ago - 1) * 100, 2) if price and price_1y_ago else None
+        except:
+            price_1y_ago  = None
+            price_cagr_1y = None
+
+        try:
+            hist5y = t.history(period='5y', auto_adjust=True)
+            hist5y_clean = hist5y['Close'].dropna()
+            price_5y_ago  = round(float(hist5y_clean.iloc[0]), 2) if not hist5y_clean.empty else None
+            # CAGR 공식: (현재가/5년전가격)^(1/5) - 1
+            price_cagr_5y = round(((price / price_5y_ago) ** (1/5) - 1) * 100, 2) \
+                            if price and price_5y_ago and price_5y_ago > 0 else None
+        except:
+            price_5y_ago  = None
+            price_cagr_5y = None
+
+        # 기업 정보
+        try:
+            full_info     = t.info
+            raw_yield     = full_info.get('dividendYield')    # 소수 형태 (0.032 = 3.2%)
+            dividend_rate = full_info.get('dividendRate')     # 연간 배당금 달러
+
+            # dividendRate 없으면 최근 1년 배당 히스토리 합산으로 계산
+            if not dividend_rate:
+                try:
+                    div_hist = t.dividends
+                    if not div_hist.empty:
+                        import pandas as pd
+                        one_year_ago = pd.Timestamp.now(tz='UTC') - pd.DateOffset(years=1)
+                        recent_divs  = div_hist[div_hist.index >= one_year_ago]
+                        if not recent_divs.empty:
+                            dividend_rate = round(float(recent_divs.sum()), 4)
+                except:
+                    dividend_rate = None
+
+            # 배당 CAGR 5년 계산 (Rule of 72용)
+            div_cagr_5y = None
+            try:
+                div_hist = t.dividends
+                if not div_hist.empty:
+                    import pandas as pd
+                    now = pd.Timestamp.now(tz='UTC')
+                    # 최근 1년 배당 합산
+                    div_1y_recent = div_hist[div_hist.index >= now - pd.DateOffset(years=1)]
+                    # 5년 전 ~ 4년 전 배당 합산
+                    div_1y_5yago  = div_hist[
+                        (div_hist.index >= now - pd.DateOffset(years=6)) &
+                        (div_hist.index <  now - pd.DateOffset(years=4))
+                    ]
+                    recent_sum = float(div_1y_recent.sum()) if not div_1y_recent.empty else None
+                    old_sum    = float(div_1y_5yago.sum())  if not div_1y_5yago.empty  else None
+                    if recent_sum and old_sum and old_sum > 0 and recent_sum > 0:
+                        # CAGR: (최근/5년전)^(1/5) - 1
+                        div_cagr_5y = round(((recent_sum / old_sum) ** (1/5) - 1) * 100, 2)
+                        # 비정상값 필터
+                        if div_cagr_5y < -30 or div_cagr_5y > 100:
+                            div_cagr_5y = None
+            except:
+                div_cagr_5y = None
+
+            # 1) dividendRate + 현재가로 직접 계산 (가장 정확)
+            if price and dividend_rate and dividend_rate > 0:
+                calc_yield = round(dividend_rate / price * 100, 2)
+                # 비정상값 필터 (50% 초과는 데이터 오류)
+                live_yield = calc_yield if calc_yield < 50 else None
+
+            # 2) dividendRate 없으면 dividendYield 사용
+            elif raw_yield:
+                if raw_yield < 1:
+                    calc_yield = round(raw_yield * 100, 2)
+                else:
+                    calc_yield = round(raw_yield, 2)
+                live_yield = calc_yield if calc_yield < 50 else None
+            else:
+                live_yield = None
+            high52  = full_info.get('fiftyTwoWeekHigh')
+            low52   = full_info.get('fiftyTwoWeekLow')
+            mkt_cap = full_info.get('marketCap')
+            volume  = full_info.get('volume') or full_info.get('averageVolume')
+        except:
+            fast = t.fast_info
+            live_yield    = None
+            dividend_rate = None
+            high52  = getattr(fast, 'year_high', None)
+            low52   = getattr(fast, 'year_low',  None)
+            mkt_cap = getattr(fast, 'market_cap', None)
+            volume  = getattr(fast, 'three_month_average_volume', None)
+
+        result = {
+            'symbol':       symbol,
+            'price':        price,
+            'change':       change,
+            'changePct':    changePct,
+            'high52':       high52,
+            'low52':        low52,
+            'volume':       volume,
+            'mktCap':       mkt_cap,
+            'liveYield':    live_yield,
+            'dividendRate': dividend_rate,
+            'divCagr5y':    div_cagr_5y,     # 배당 5년 CAGR (%)
+            'price1yAgo':   price_1y_ago,
+            'priceCagr1y':  price_cagr_1y,
+            'priceCagr5y':  price_cagr_5y,
+            'cachedAt':     datetime.now().strftime('%H:%M:%S'),
+        }
+        set_cached(symbol, result)
+        return result
+
+    except Exception as e:
+        return {'symbol': symbol, 'error': str(e)}
+
+
+# ── API 엔드포인트 ───────────────────────────────────────
+
+@app.route('/')
+def index():
+    """브라우저에서 http://localhost:5000 으로 접속하면 HTML 바로 열림"""
+    return send_from_directory(BASE_DIR, 'us_dividend_hub_v4.html')
+
+@app.route('/health')
+def health():
+    return jsonify({'status': 'ok', 'time': datetime.now().isoformat()})
+
+
+@app.route('/quote/<symbol>')
+def quote(symbol):
+    """단일 종목: GET /quote/KO"""
+    data = fetch_quote(symbol.upper())
+    return jsonify(data)
+
+
+@app.route('/quotes', methods=['POST'])
+def quotes():
+    """
+    배치 조회: POST /quotes
+    Body: {"tickers": ["KO", "PG", "MSFT", ...]}
+    Returns: {"KO": {...}, "PG": {...}, ...}
+    """
+    body = request.get_json()
+    if not body or 'tickers' not in body:
+        return jsonify({'error': 'tickers 필드가 필요합니다'}), 400
+
+    tickers = [t.upper().strip() for t in body['tickers'] if t.strip()]
+    if len(tickers) > 50:
+        return jsonify({'error': '한 번에 최대 50개까지 조회 가능합니다'}), 400
+
+    results = {}
+    for i, sym in enumerate(tickers):
+        results[sym] = fetch_quote(sym)
+        # Yahoo Finance rate limit 방지 (캐시 없는 경우만)
+        if not get_cached(sym) and i < len(tickers) - 1:
+            time.sleep(0.3)
+
+    return jsonify({
+        'data': results,
+        'count': len([v for v in results.values() if 'error' not in v]),
+        'fetchedAt': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+    })
+
+
+@app.route('/kr/quote/<code>')
+def kr_quote(code):
+    """
+    한국 주식 단일 조회: GET /kr/quote/005930
+    종목코드(6자리) → Yahoo Finance KS/KQ 심볼로 자동 변환
+    """
+    symbol = kr_to_yf(code)
+    data   = fetch_quote(symbol)
+    data['krCode'] = code
+    return jsonify(data)
+
+
+@app.route('/kr/quotes', methods=['POST'])
+def kr_quotes():
+    """
+    한국 주식 배치 조회: POST /kr/quotes
+    Body: {"codes": ["005930", "033780", ...]}
+    코스피/코스닥 자동 판별
+    """
+    body = request.get_json()
+    if not body or 'codes' not in body:
+        return jsonify({'error': 'codes 필드가 필요합니다'}), 400
+
+    codes = [c.strip().zfill(6) for c in body['codes'] if c.strip()]
+    if len(codes) > 50:
+        return jsonify({'error': '한 번에 최대 50개까지 조회 가능합니다'}), 400
+
+    results = {}
+    for i, code in enumerate(codes):
+        symbol = kr_to_yf(code)
+        data   = fetch_quote(symbol)
+        data['krCode'] = code
+        results[code] = data
+        if not get_cached(symbol) and i < len(codes) - 1:
+            time.sleep(0.3)
+
+    return jsonify({
+        'data':      results,
+        'count':     len([v for v in results.values() if 'error' not in v and v.get('price')]),
+        'fetchedAt': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+    })
+
+
+def kr_to_yf(code):
+    """
+    한국 종목코드 → Yahoo Finance 심볼 변환
+    코스닥 종목은 .KQ, 코스피는 .KS
+    간단 규칙: 코드가 0으로 시작하면 코스피, 아니면 코스닥 (근사치)
+    정확도를 높이려면 KRX 공식 목록 참조 필요
+    """
+    code = code.strip().zfill(6)
+    # 알려진 코스닥 종목 코드 대역 (2로 시작 or 특정 패턴)
+    kosdaq_prefixes = ('2', '3', '4', '5', '6', '7', '8', '9')
+    if code[0] in kosdaq_prefixes:
+        return f"{code}.KQ"
+    return f"{code}.KS"
+
+
+@app.route('/kr')
+def kr_index():
+    """한국 배당 허브 HTML 서빙"""
+    return send_from_directory(BASE_DIR, 'kr_dividend_hub.html')
+
+
+@app.route('/cache/clear')
+def clear_cache():
+    """캐시 초기화"""
+    with _cache_lock:
+        _cache.clear()
+    return jsonify({'status': 'cleared'})
+
+
+@app.route('/cache/status')
+def cache_status():
+    """캐시 현황"""
+    with _cache_lock:
+        items = [
+            {'symbol': k, 'age': round(time.time() - v[1]), 'price': v[0].get('price')}
+            for k, v in _cache.items()
+        ]
+    return jsonify({'cached': len(items), 'items': sorted(items, key=lambda x: x['symbol'])})
+
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5000))
+    is_local = port == 5000
+
+    if is_local:
+        print("=" * 50)
+        print("  US Dividend Hub - 로컬 서버 시작")
+        print("=" * 50)
+        print(f"  ✅ 미국 허브: http://localhost:5000")
+        print(f"  ✅ 한국 허브: http://localhost:5000/kr")
+        print(f"  상태확인:    http://localhost:5000/health")
+        print("  종료: Ctrl+C")
+        print("=" * 50)
+
+    app.run(host='0.0.0.0', port=port, debug=False)
