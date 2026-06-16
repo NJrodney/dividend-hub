@@ -286,6 +286,25 @@ def kr_index():
     return send_from_directory(BASE_DIR, 'kr_dividend_hub.html')
 
 
+# ── JSON 데이터 파일 서빙 ─────────────────────────────────
+@app.route('/data/<filename>')
+def serve_data(filename):
+    """
+    JSON 데이터 파일 서빙
+    GET /data/analysis_tool_data.json
+    GET /data/dart_dividend.json
+    GET /data/market_data.json
+    """
+    allowed = {'analysis_tool_data.json', 'dart_dividend.json', 'market_data.json'}
+    if filename not in allowed:
+        return jsonify({'error': '허용되지 않는 파일입니다'}), 403
+    filepath = os.path.join(BASE_DIR, filename)
+    if not os.path.exists(filepath):
+        return jsonify({'error': f'{filename} 파일이 서버에 없습니다'}), 404
+    from flask import send_file
+    return send_file(filepath, mimetype='application/json')
+
+
 @app.route('/cache/clear')
 def clear_cache():
     """캐시 초기화"""

@@ -676,6 +676,78 @@ function load() {
   } catch(e) { console.warn('load failed', e); }
 }
 
+// ── 서버에서 JSON 자동 로드 ────────────────────────────────
+async function autoLoadJsonFromServer() {
+  // 로컬스토리지에 이미 데이터가 있으면 스킵
+  if (STATE.allStocks && Object.keys(STATE.allStocks).length > 0) return;
+
+  const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:5000' : window.location.origin;
+
+  const files = [
+    { url: `${base}/data/analysis_tool_data.json`, key: 'analysis' },
+    { url: `${base}/data/dart_dividend.json`,       key: 'dart' },
+    { url: `${base}/data/market_data.json`,         key: 'market' },
+  ];
+
+  let loaded = 0;
+  for (const f of files) {
+    try {
+      const res = await fetch(f.url, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) continue;
+      const data = await res.json();
+
+      // analysis_tool_data.json 처리
+      if (f.key === 'analysis') {
+        if (data.BR)        STATE.BR        = data.BR;
+        if (data.BR_RECENT) STATE.BR_RECENT = data.BR_RECENT;
+        if (data.stocks) {
+          for (const [name, s] of Object.entries(data.stocks)) {
+            if (!STATE.stocks[name]) STATE.stocks[name] = {};
+            Object.assign(STATE.stocks[name], s);
+          }
+        }
+      }
+      // dart_dividend.json 처리
+      else if (f.key === 'dart') {
+        const divs = data.dividends || data;
+        for (const [name, d] of Object.entries(divs)) {
+          if (!STATE.stocks[name]) STATE.stocks[name] = {};
+          if (d.dps_history) STATE.stocks[name].dps = d.dps_history;
+          if (d.years)       STATE.stocks[name].yrs = d.years;
+          if (d.highdiv)     STATE.stocks[name].highdiv = true;
+        }
+      }
+      // market_data.json 처리
+      else if (f.key === 'market') {
+        const market = data.market || data;
+        STATE.allStocks = {};
+        for (const [name, m] of Object.entries(market)) {
+          STATE.allStocks[name] = {
+            c:  m.c,
+            y:  [m.y],
+            mk: m.mk,
+            cp: m.cp,
+            py: m.y,
+            hd: m.hd,
+          };
+        }
+        STATE.allStocksSource    = 'server';
+        STATE.allStocksLoadedAt  = new Date().toLocaleString('ko-KR');
+      }
+      loaded++;
+    } catch(e) {
+      console.warn(`${f.key} 로드 실패:`, e);
+    }
+  }
+
+  if (loaded > 0) {
+    save();
+    renderAll();
+    console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료`);
+  }
+}
+
 // ── Utils ──────────────────────────────────────────────────
 function fmt(n, dec=0) {
   if (n == null || isNaN(n)) return '—';
@@ -4407,6 +4479,8 @@ if (!STATE.allStocks || !Object.keys(STATE.allStocks).length) {
 
 renderAll();
 setTimeout(initMobile, 100);
+// 서버에서 JSON 자동 로드 (데이터 없을 때만)
+setTimeout(autoLoadJsonFromServer, 500);
 </script>
 </body>
 </html>
