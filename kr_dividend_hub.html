@@ -2962,7 +2962,9 @@ function renderScreener() {
       return;
     }
     stockList = Object.entries(STATE.allStocks).map(([name, s]) => {
-      const dy = s.d && s.d.length ? s.d[s.d.length - 1] : null;
+      // d 필드가 숫자 또는 배열 모두 처리
+      const dy = Array.isArray(s.d) ? (s.d.length ? s.d[s.d.length-1] : null)
+               : (s.d != null ? s.d : null);
       const ratio = (dy != null && br != null && br > 0) ? dy / br : null;
       // 관심종목에 split 설정 있으면 해당 비율로 보정, 없으면 원본 s.p 사용
       const wl = STATE.stocks[name];
