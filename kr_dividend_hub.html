@@ -679,8 +679,10 @@ function load() {
 // ── 서버에서 JSON 자동 로드 ────────────────────────────────
 async function autoLoadJsonFromServer() {
   // allStocks가 없거나 비어있으면 서버에서 로드
-  const needsLoad = !STATE.allStocks || Object.keys(STATE.allStocks).length === 0
-    || STATE.allStocksSource === 'server';
+  // 서버(Railway)에서 접근 시 항상 최신 데이터 로드
+  // 로컬호스트가 아니면 무조건 서버에서 받아옴
+  const isCloud = window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
+  const needsLoad = isCloud || !STATE.allStocks || Object.keys(STATE.allStocks).length === 0;
   if (!needsLoad) return;
 
   const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -695,7 +697,7 @@ async function autoLoadJsonFromServer() {
   let loaded = 0;
   for (const f of files) {
     try {
-      const res = await fetch(f.url, { signal: AbortSignal.timeout(10000) });
+      const res = await fetch(f.url);
       if (!res.ok) continue;
       const data = await res.json();
 
@@ -766,6 +768,7 @@ async function autoLoadJsonFromServer() {
   if (loaded > 0) {
     save();
     renderAll();
+    if (typeof initMobile === 'function') setTimeout(initMobile, 100);
     console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료, allStocks: ${Object.keys(STATE.allStocks||{}).length}개`);
   }
 }
@@ -1260,6 +1263,7 @@ function krSwitchTab(tab) {
     document.getElementById('detail-container').style.display = 'none';
     document.getElementById('kr-mobile-cards').style.display = 'none';
     document.getElementById('kr-mobile-toolbar').style.display = 'none';
+    renderScreener();
   } else if (tab === 'benchmark') {
     // 벤치마크만
     document.getElementById('wl-container').style.display = 'none';
