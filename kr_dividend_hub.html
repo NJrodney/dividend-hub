@@ -1251,17 +1251,29 @@ function krSwitchTab(tab) {
   });
 
   if (tab === 'wl') {
+    // 스크리너 숨김
+    const sc = document.querySelector('.sc');
+    if (sc) sc.style.display = 'none';
     // 관심종목: 카드 + 스크리너 숨김
     document.querySelectorAll('.sc, .sec-lbl + .sc').forEach(el => el.style.display = 'none');
     const benchmarkWrap = document.getElementById('kr-benchmark-wrap');
     if (benchmarkWrap) benchmarkWrap.closest('div').style.display = 'none';
     renderKrMobileCards();
   } else if (tab === 'screener') {
-    // 스크리너만
-    document.getElementById('wl-container').style.display = 'none';
-    document.getElementById('detail-container').style.display = 'none';
-    document.getElementById('kr-mobile-cards').style.display = 'none';
-    document.getElementById('kr-mobile-toolbar').style.display = 'none';
+    // 관심종목 카드/툴바 숨김
+    const mobileCards = document.getElementById('kr-mobile-cards');
+    const mobileToolbar = document.getElementById('kr-mobile-toolbar');
+    if (mobileCards) mobileCards.style.display = 'none';
+    if (mobileToolbar) mobileToolbar.style.display = 'none';
+    // 상세패널 숨김
+    const detail = document.getElementById('detail-container');
+    if (detail) detail.style.display = 'none';
+    // 관심종목 사이드바 숨김
+    const wlContainer = document.getElementById('wl-container');
+    if (wlContainer) wlContainer.style.display = 'none';
+    // 스크리너 표시
+    const sc = document.querySelector('.sc');
+    if (sc) sc.style.display = 'block';
     renderScreener();
   } else if (tab === 'benchmark') {
     // 벤치마크만
@@ -1355,9 +1367,9 @@ function krShowDetail() {
 // 모바일 초기화
 function initMobile() {
   if (!isMobile()) return;
-  // 모바일 툴바 표시
-  const toolbar = document.getElementById('kr-mobile-toolbar');
-  if (toolbar) toolbar.style.display = 'flex';
+  // 스크리너 초기 숨김
+  const sc = document.querySelector('.sc');
+  if (sc) sc.style.display = 'none';
   // 기본 탭: 관심종목
   krSwitchTab('wl');
 }
