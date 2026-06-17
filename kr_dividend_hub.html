@@ -704,7 +704,12 @@ async function autoLoadJsonFromServer() {
       // analysis_tool_data.json 처리
       if (f.key === 'analysis') {
         if (data.BR)        STATE.BR        = data.BR;
-        if (data.BR_RECENT) STATE.BR_RECENT = data.BR_RECENT;
+        if (data.BR_RECENT) {
+          // BR_RECENT가 정수로 저장된 경우 소수로 변환 (예: 3682 → 3.682)
+          const br = data.BR_RECENT;
+          STATE.BR_RECENT = br > 100 ? br / 1000 : br;
+        }
+        if (data.BR_RECENT_AT) STATE.BR_RECENT_AT = data.BR_RECENT_AT;
         if (data.stocks) {
           for (const [name, s] of Object.entries(data.stocks)) {
             if (!STATE.stocks[name]) STATE.stocks[name] = {};
@@ -745,12 +750,15 @@ async function autoLoadJsonFromServer() {
         for (const [name, m] of Object.entries(market)) {
           if (typeof m !== 'object' || !m.c) continue;
           STATE.allStocks[name] = {
-            c:  m.c,
-            y:  [m.d ?? 0],
-            mk: m.mk,
-            cp: m.cp ?? m.pl,
-            py: m.d ?? 0,
-            hd: m.hd,
+            c:  m.c,          // 종목코드
+            d:  m.d ?? 0,     // 배당수익률 (renderScreener에서 s.d 사용)
+            y:  [m.d ?? 0],   // 연도별 배당수익률 배열
+            mk: m.mk,         // 시장구분
+            cp: m.cp ?? null, // 현재가
+            pl: m.pl ?? 0,    // 최근 DPS (renderScreener에서 s.pl 사용)
+            py: m.d ?? 0,     // 공시 배당수익률
+            hd: m.hd ?? 0,    // 분리과세
+            t:  m.t ?? null,  // 종목 타입 (우선주 등)
           };
           cnt++;
         }
@@ -765,6 +773,8 @@ async function autoLoadJsonFromServer() {
   }
 
   if (loaded > 0) {
+    // BR_RECENT 이상값 보정 (localStorage 잔류 데이터 대비)
+    if (STATE.BR_RECENT > 100) STATE.BR_RECENT = STATE.BR_RECENT / 1000;
     save();
     renderAll();
     if (typeof initMobile === 'function') setTimeout(initMobile, 100);
