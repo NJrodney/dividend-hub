@@ -712,26 +712,25 @@ async function autoLoadJsonFromServer() {
           }
         }
       }
-      // dart_dividend.json 처리
+      // dart_dividend.json 처리 — 관심종목(STATE.stocks)에 넣지 않고
+      // 별도 참조 데이터로만 보관 (스크리너 상세 조회 시 활용)
       else if (f.key === 'dart') {
         const divs = data.dividends || data;
+        STATE.dartData = {}; // 별도 저장소
         for (const [name, d] of Object.entries(divs)) {
-          if (!STATE.stocks[name]) STATE.stocks[name] = {};
-          const s = STATE.stocks[name];
-
-          // years_data 구조: { "2020": { dps, div_yield, stk_price }, ... }
-          if (d.years_data) {
-            const years = Object.keys(d.years_data).map(Number).sort();
-            s.yrs = years;
-            s.dps = years.map(y => d.years_data[y]?.dps ?? 0);
-            s.dy  = years.map(y => d.years_data[y]?.div_yield ?? 0);
-          }
-          // 기타 필드
-          if (d.stock_code) s.code     = d.stock_code;
-          if (d.highdiv)    s.highdiv  = true;
-          if (d.sector)     s.sector   = d.sector;
-          if (d.stock_type) s.stock_type = d.stock_type;
+          if (typeof d !== 'object') continue;
+          const years = d.years_data ? Object.keys(d.years_data).map(Number).sort() : [];
+          STATE.dartData[name] = {
+            code:      d.stock_code,
+            years:     years,
+            dps:       years.map(y => d.years_data[y]?.dps ?? 0),
+            dy:        years.map(y => d.years_data[y]?.div_yield ?? 0),
+            highdiv:   d.highdiv ?? false,
+            sector:    d.sector,
+            stockType: d.stock_type,
+          };
         }
+        console.log(`dart_dividend 로드: ${Object.keys(STATE.dartData).length}개`);
       }
       // market_data.json 처리
       // 구조: { updated_at, mode, count, market: { "종목명": { c, d, y, pl, hd, mk }, ... } }
@@ -4418,19 +4417,21 @@ function applyAdd() {
   }
 
   if (matchedName && matchedStock) {
-    // 스크리너 데이터에서 찾음 → addToWatchlist와 같은 로직 사용
+    // 스크리너 데이터에서 찾음
     const existing = STATE.stocks[matchedName] || {};
+    // dartData에서 배당 이력 가져오기
+    const dart = STATE.dartData?.[matchedName] || {};
     STATE.stocks[matchedName] = {
       ...existing,
-      code: matchedStock.c || existing.code,
-      yrs: matchedStock.y || existing.yrs,
-      dy: matchedStock.d || existing.dy,
-      dps: matchedStock.p || existing.dps,
-      dps_latest: matchedStock.pl || existing.dps_latest,
+      code:            matchedStock.c || existing.code,
+      yrs:             dart.years     || existing.yrs,
+      dps:             dart.dps       || existing.dps,
+      dy:              dart.dy        || existing.dy,
+      dps_latest:      matchedStock.pl || existing.dps_latest,
       dps_latest_year: matchedStock.py || existing.dps_latest_year,
-      D0: existing.D0 || matchedStock.pl,
-      stock_type: existing.stock_type || (matchedStock.t === 'pref' ? 'preferred' : 'common'),
-      highdiv: existing.highdiv !== undefined ? existing.highdiv : (matchedStock.hd === 1 || matchedStock.hd === true)
+      D0:              existing.D0 || matchedStock.pl,
+      stock_type:      existing.stock_type || (matchedStock.t === 'pref' ? 'preferred' : 'common'),
+      highdiv:         existing.highdiv !== undefined ? existing.highdiv : (matchedStock.hd === 1 || matchedStock.hd === true)
     };
     const badges = [];
     if (STATE.stocks[matchedName].stock_type === 'preferred') badges.push('우선주');
