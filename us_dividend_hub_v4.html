@@ -1471,7 +1471,7 @@ const SERVER_URL = window.location.hostname === 'localhost' || window.location.h
 // 서버 연결 상태 확인
 async function checkServer() {
   try {
-    const r = await fetch(`${SERVER_URL}/health`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`${SERVER_URL}/health`);
     return r.ok;
   } catch(e) {
     return false;
@@ -1484,7 +1484,6 @@ async function fetchBatch(tickers) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tickers }),
-    signal: AbortSignal.timeout(60000),
   });
   if (!r.ok) throw new Error('서버 오류 ' + r.status);
   const json = await r.json();

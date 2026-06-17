@@ -2081,7 +2081,7 @@ async function loadKrQuotes() {
 
   // 서버 연결 확인
   try {
-    const r = await fetch(`${KR_SERVER}/health`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`${KR_SERVER}/health`);
     if (!r.ok) throw new Error();
   } catch(e) {
     st.innerHTML = '<span style="color:var(--danger)">⚠ 서버 미실행 — python server.py 실행 후 재시도</span>';
