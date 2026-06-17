@@ -224,13 +224,8 @@ def quotes():
 
 @app.route('/kr/quote/<code>')
 def kr_quote(code):
-    """
-    한국 주식 단일 조회: GET /kr/quote/005930
-    종목코드(6자리) → Yahoo Finance KS/KQ 심볼로 자동 변환
-    """
-    symbol = kr_to_yf(code)
-    data   = fetch_quote(symbol)
-    data['krCode'] = code
+    """한국 주식 단일 조회: GET /kr/quote/005930"""
+    data = fetch_kr_quote_naver(code.zfill(6))
     return jsonify(data)
 
 
@@ -239,7 +234,7 @@ def kr_quotes():
     """
     한국 주식 배치 조회: POST /kr/quotes
     Body: {"codes": ["005930", "033780", ...]}
-    코스피/코스닥 자동 판별
+    네이버 금융 크롤링 사용
     """
     body = request.get_json()
     if not body or 'codes' not in body:
@@ -251,12 +246,11 @@ def kr_quotes():
 
     results = {}
     for i, code in enumerate(codes):
-        symbol = kr_to_yf(code)
-        data   = fetch_quote(symbol)
-        data['krCode'] = code
+        data = fetch_kr_quote_naver(code)
         results[code] = data
-        if not get_cached(symbol) and i < len(codes) - 1:
-            time.sleep(0.3)
+        # 네이버 크롤링 속도 제한 (캐시 없는 경우만)
+        if not get_cached(f'KR:{code}') and i < len(codes) - 1:
+            time.sleep(0.5)
 
     return jsonify({
         'data':      results,
@@ -265,15 +259,90 @@ def kr_quotes():
     })
 
 
+def fetch_kr_quote_naver(code):
+    """
+    네이버 금융에서 한국 주식 현재가 크롤링
+    https://finance.naver.com/item/main.nhn?code=005930
+    """
+    cached = get_cached(f'KR:{code}')
+    if cached:
+        return cached
+
+    try:
+        import requests
+        from bs4 import BeautifulSoup
+
+        url = f'https://finance.naver.com/item/main.nhn?code={code}'
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept-Language': 'ko-KR,ko;q=0.9',
+            'Referer': 'https://finance.naver.com',
+        }
+        r = requests.get(url, headers=headers, timeout=10)
+        r.raise_for_status()
+        r.encoding = 'euc-kr'
+        soup = BeautifulSoup(r.text, 'html.parser')
+
+        # 현재가
+        price_el = soup.select_one('.no_today .blind')
+        price = None
+        if price_el:
+            price_str = price_el.get_text(strip=True).replace(',', '')
+            try:
+                price = int(price_str)
+            except:
+                pass
+
+        # 전일 대비 / 등락률
+        change    = None
+        changePct = None
+        change_el = soup.select_one('.no_exday .blind')
+        pct_el    = soup.select_one('.no_exday em .blind')
+
+        # 상승/하락 판단
+        up_el   = soup.select_one('.no_exday .up')
+        down_el = soup.select_one('.no_exday .down')
+        sign = 1 if up_el else (-1 if down_el else 0)
+
+        if change_el:
+            try:
+                change = sign * float(change_el.get_text(strip=True).replace(',', ''))
+            except:
+                pass
+
+        # 등락률 직접 파싱
+        rate_els = soup.select('.no_exday .blind')
+        for el in rate_els:
+            txt = el.get_text(strip=True).replace('%', '').replace(',', '')
+            try:
+                val = float(txt)
+                if 0 < abs(val) < 30:  # 등락률 범위 필터
+                    changePct = sign * abs(val)
+                    break
+            except:
+                pass
+
+        result = {
+            'symbol':    code,
+            'krCode':    code,
+            'price':     price,
+            'change':    change,
+            'changePct': changePct,
+            'cachedAt':  datetime.now().strftime('%H:%M:%S'),
+        }
+        set_cached(f'KR:{code}', result)
+        return result
+
+    except Exception as e:
+        return {'symbol': code, 'krCode': code, 'error': str(e)}
+
+
 def kr_to_yf(code):
     """
     한국 종목코드 → Yahoo Finance 심볼 변환
-    코스닥 종목은 .KQ, 코스피는 .KS
-    간단 규칙: 코드가 0으로 시작하면 코스피, 아니면 코스닥 (근사치)
-    정확도를 높이려면 KRX 공식 목록 참조 필요
+    (미국 주식 조회 시에만 사용, 한국 주식은 네이버 크롤링 사용)
     """
     code = code.strip().zfill(6)
-    # 알려진 코스닥 종목 코드 대역 (2로 시작 or 특정 패턴)
     kosdaq_prefixes = ('2', '3', '4', '5', '6', '7', '8', '9')
     if code[0] in kosdaq_prefixes:
         return f"{code}.KQ"
