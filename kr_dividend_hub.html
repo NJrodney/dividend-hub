@@ -732,22 +732,28 @@ async function autoLoadJsonFromServer() {
         }
       }
       // market_data.json 처리
-      // 구조: { "종목명": { c, d, y, pl, hd, mk, cp, cp_date }, ... }
+      // 구조: { updated_at, mode, count, market: { "종목명": { c, d, y, pl, hd, mk }, ... } }
       else if (f.key === 'market') {
-        // 최상위가 바로 종목 데이터 (market 키 없음)
-        const market = data.market || data;
-        STATE.allStocks = {};
-        for (const [name, m] of Object.entries(market)) {
-          if (typeof m !== 'object' || !m.c) continue; // 메타 필드 스킵
-          STATE.allStocks[name] = {
-            c:  m.c,          // 종목코드
-            y:  [m.d ?? 0],   // 배당수익률 (d 필드)
-            mk: m.mk,         // 시장구분
-            cp: m.cp ?? m.pl, // 현재가 (cp 또는 pl)
-            py: m.d ?? 0,     // 공시 배당수익률
-            hd: m.hd,         // 분리과세 여부
-          };
+        const market = data.market; // market 키로 직접 접근
+        if (!market) {
+          console.warn('market_data.json: market 키 없음', Object.keys(data));
+          continue;
         }
+        STATE.allStocks = {};
+        let cnt = 0;
+        for (const [name, m] of Object.entries(market)) {
+          if (typeof m !== 'object' || !m.c) continue;
+          STATE.allStocks[name] = {
+            c:  m.c,
+            y:  [m.d ?? 0],
+            mk: m.mk,
+            cp: m.cp ?? m.pl,
+            py: m.d ?? 0,
+            hd: m.hd,
+          };
+          cnt++;
+        }
+        console.log(`market_data 로드: ${cnt}개 종목`);
         STATE.allStocksSource   = 'server';
         STATE.allStocksLoadedAt = new Date().toLocaleString('ko-KR');
       }
@@ -760,7 +766,7 @@ async function autoLoadJsonFromServer() {
   if (loaded > 0) {
     save();
     renderAll();
-    console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료`);
+    console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료, allStocks: ${Object.keys(STATE.allStocks||{}).length}개`);
   }
 }
 
