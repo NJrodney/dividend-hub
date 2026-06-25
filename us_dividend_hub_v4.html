@@ -239,13 +239,16 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
   /* 레이아웃 */
   .layout{flex-direction:column;height:auto;min-height:calc(100vh - 48px - 56px);}
   .sidebar{display:none;}
-  .main{padding:10px 12px;overflow-y:auto;height:auto;min-height:calc(100vh - 48px - 56px);}
+  .main{padding:10px 12px;overflow-y:visible;height:auto;}
 
-  /* 패널들 높이 */
+  /* 패널들 - 최소 화면 높이 보장 */
   #panel-watchlist,#panel-portfolio,#panel-benchmark{
-    min-height:calc(100vh - 48px - 56px - 20px);
-    padding-bottom:20px;
+    min-height:60vh;
+    padding-bottom:70px;
   }
+
+  /* 유니버스 탭 콘텐츠 높이 */
+  .table-wrap{max-height:none;}
 
   /* 검색 + 필터 버튼 행 */
   .search-wrap{margin-bottom:8px;}
@@ -1260,14 +1263,26 @@ function switchTab(tab) {
   ['universe','watchlist','portfolio','benchmark'].forEach(t => {
     const btn = document.getElementById('tab-' + t);
     const panel = t === 'universe' ? null : document.getElementById('panel-' + t);
-    btn.classList.toggle('active', t === tab);
-    btn.style.borderBottomColor = t === tab ? 'var(--accent)' : 'transparent';
-    btn.style.color = t === tab ? 'var(--accent)' : '';
-    if (panel) panel.style.display = t === tab ? 'block' : 'none';
+    if (btn) {
+      btn.classList.toggle('active', t === tab);
+      btn.style.borderBottomColor = t === tab ? 'var(--accent)' : 'transparent';
+      btn.style.color = t === tab ? 'var(--accent)' : '';
+    }
+    if (panel) {
+      panel.style.display = t === tab ? 'block' : 'none';
+      panel.style.visibility = t === tab ? 'visible' : 'hidden';
+      panel.style.minHeight = t === tab ? '60vh' : '';
+    }
   });
   document.querySelectorAll('.main > *:not([id^="panel-"])').forEach(el => {
     el.style.display = tab === 'universe' ? '' : 'none';
   });
+  // 패널 보일 때 맨 위로 스크롤
+  if (tab !== 'universe') {
+    window.scrollTo(0, 0);
+    const panel = document.getElementById('panel-' + tab);
+    if (panel) panel.scrollTop = 0;
+  }
   syncMobileNav(tab);
   if (tab === 'watchlist')  { renderWatchlist();  }
   if (tab === 'portfolio')  { renderPortfolio();  }
