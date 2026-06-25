@@ -280,8 +280,10 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
   /* 정렬 툴바 숨김 → 바텀시트 안으로 */
   .toolbar{display:none;}
 
-  /* 테이블 → 카드로 */
-  .table-wrap{display:none;}
+  /* 테이블 → 카드로 (유니버스만, 패널 안 테이블은 유지) */
+  .main > .table-wrap{display:none;}
+  #panel-watchlist .table-wrap,
+  #panel-portfolio .table-wrap{display:block;}
   #mobile-card-list{display:block;}
 
   /* 상세 패널 → 전체화면 */
