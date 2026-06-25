@@ -237,9 +237,15 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
   .header > div:nth-child(2){display:none;} /* 데스크탑 탭 숨김 */
 
   /* 레이아웃 */
-  .layout{flex-direction:column;height:calc(100vh - 48px - 56px);}
-  .sidebar{display:none;} /* 사이드바 숨김 → 바텀시트로 */
-  .main{padding:10px 12px;overflow-y:auto;}
+  .layout{flex-direction:column;height:auto;min-height:calc(100vh - 48px - 56px);}
+  .sidebar{display:none;}
+  .main{padding:10px 12px;overflow-y:auto;height:auto;min-height:calc(100vh - 48px - 56px);}
+
+  /* 패널들 높이 */
+  #panel-watchlist,#panel-portfolio,#panel-benchmark{
+    min-height:calc(100vh - 48px - 56px - 20px);
+    padding-bottom:20px;
+  }
 
   /* 검색 + 필터 버튼 행 */
   .search-wrap{margin-bottom:8px;}
@@ -1494,18 +1500,26 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // 전체 조회 — 50개씩 배치
 async function loadAllQuotes() {
-  const btn = document.getElementById('load-btn');
-  const st  = document.getElementById('quote-status');
+  const btn  = document.getElementById('load-btn');
+  const mBtn = document.querySelector('.mobile-load-btn');
+  const st   = document.getElementById('quote-status');
 
-  btn.disabled = true;
-  btn.textContent = '연결 확인 중...';
+  const setLoading = (text) => {
+    if (btn)  { btn.disabled = true;  btn.textContent = text; }
+    if (mBtn) { mBtn.disabled = true; mBtn.textContent = text; }
+  };
+  const setDone = (text) => {
+    if (btn)  { btn.disabled = false;  btn.textContent = text; }
+    if (mBtn) { mBtn.disabled = false; mBtn.textContent = '⚡ 실시간'; }
+  };
+
+  setLoading('연결 확인 중...');
 
   // 서버 연결 확인
   const online = await checkServer();
   if (!online) {
     st.innerHTML = `<span style="color:#cf4e25">⚠ 서버 미실행</span>`;
-    btn.disabled = false;
-    btn.textContent = '⚡ 실시간 조회';
+    setDone('⚡ 실시간 조회');
     showServerGuide();
     return;
   }
@@ -1522,7 +1536,7 @@ async function loadAllQuotes() {
     const totalBatches = Math.ceil(tickers.length / BATCH);
 
     st.textContent = `조회 중 (${batchNum}/${totalBatches})... ${i+1}~${Math.min(i+BATCH, tickers.length)}번째`;
-    btn.textContent = `${Math.round(i/tickers.length*100)}%`;
+    setLoading(`${Math.round(i/tickers.length*100)}%`);
 
     try {
       const data = await fetchBatch(batch);
@@ -1543,8 +1557,7 @@ async function loadAllQuotes() {
   const failCnt = tickers.length - loaded;
   st.innerHTML = `<span style="color:#1a7f37">✅ ${loaded}개 성공</span>`
                + (failCnt > 0 ? ` <span style="color:#9a6700">${failCnt}개 미로드</span>` : '');
-  btn.textContent = '🔄 새로고침';
-  btn.disabled = false;
+  setDone('🔄 새로고침');
   document.getElementById('st-loaded').textContent = loaded + '개';
   document.getElementById('st-loaded').style.color = '#1a7f37';
   render();
