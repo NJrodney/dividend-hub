@@ -2329,6 +2329,15 @@ function syncMobileNav(tab) {
 document.getElementById('watch-cnt').textContent = watchlist.size;
 updateSortBtnLabels();
 render();
+
+// 화면 방향 전환 시 현재 탭 상태 유지
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => switchTab(currentTab), 100);
+});
+window.addEventListener('resize', () => {
+  clearTimeout(window._resizeTimer);
+  window._resizeTimer = setTimeout(() => switchTab(currentTab), 150);
+});
 </script>
 </body>
 </html>
