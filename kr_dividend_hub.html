@@ -1371,6 +1371,114 @@ function initMobile() {
   krSwitchTab('wl');
 }
 
+// 모바일 관심종목 카드 렌더
+function renderKrMobileCards() {
+  const toolbar = document.getElementById('kr-mobile-toolbar');
+  const cardList = document.getElementById('kr-mobile-cards');
+  if (!cardList) return;
+
+  if (toolbar) toolbar.style.display = 'flex';
+  const names = getOrderedStocks();
+
+  if (!names.length) {
+    cardList.innerHTML = `<div class="empty">
+      <h3>관심종목 없음</h3>
+      <p>위 <b>＋ 종목 추가</b> 버튼을 눌러 시작하세요</p>
+    </div>`;
+    return;
+  }
+
+  cardList.innerHTML = names.map(n => {
+    const s = STATE.stocks[n];
+    if (!s) return '';
+    const q = s.code ? (krLiveCache[s.code] || null) : null;
+    const stab = calcStability(s);
+    const dyCur = currentDYofStock(s);
+    const dyPub = latestDY(s);
+    const dy = dyCur ?? dyPub;
+    const dgr = stab?.cagr3 ?? stab?.cagrAll ?? null;
+    const t2xDiv = dgr && dgr > 0 ? (72/dgr).toFixed(1) : null;
+    const pc5y = q?.priceCagr5y ?? null;
+    const totalEst = (pc5y != null && dy != null) ? Math.round((pc5y+dy)*10)/10 : null;
+    const t2xTotal = totalEst && totalEst > 0 ? (72/totalEst).toFixed(1) : null;
+    const price = s.cp ? s.cp.toLocaleString('ko-KR') + '원' : (q?.price ? q.price.toLocaleString('ko-KR') + '원' : '—');
+    const dyColor = dy == null ? 'var(--txt3)' : dy >= 5 ? 'var(--danger)' : dy >= 3 ? 'var(--success)' : 'var(--warning)';
+    const t2xColor = t2xTotal == null ? 'var(--txt3)'
+      : parseFloat(t2xTotal) <= 5 ? 'var(--success)'
+      : parseFloat(t2xTotal) <= 10 ? 'var(--warning)' : 'var(--danger)';
+    const pref = s.stock_type === 'preferred' ? '<span class="pref-badge">우</span>' : '';
+    const hd   = s.highdiv ? '<span class="highdiv-badge">분</span>' : '';
+    const changeBadge = q?.changePct != null
+      ? `<span style="font-size:11px;color:${q.changePct>=0?'var(--success)':'var(--danger)'}">${q.changePct>=0?'+':''}${q.changePct}%</span>`
+      : '';
+
+    return `<div class="kr-stock-card" onclick="selectStock('${n}');krShowDetail()">
+      <div class="kr-stock-card-top">
+        <div>
+          <div class="kr-stock-card-name">${n}${pref}${hd}</div>
+          <div class="kr-stock-card-code">${s.code||''} · ${s.sector||'섹터미지정'}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:13px;font-weight:600">${price}</div>
+          <div>${changeBadge}</div>
+        </div>
+      </div>
+      <div class="kr-stock-card-metrics">
+        <div class="kr-stock-card-metric">
+          <div class="kr-stock-card-metric-val" style="color:${dyColor}">${dy!=null?dy.toFixed(1)+'%':'—'}</div>
+          <div class="kr-stock-card-metric-lbl">배당수익률</div>
+        </div>
+        <div class="kr-stock-card-metric">
+          <div class="kr-stock-card-metric-val" style="color:${dgr!=null?dgr>=8?'var(--success)':dgr>=5?'var(--info)':'var(--warning)':'var(--txt3)'}">${dgr!=null?dgr.toFixed(1)+'%':'—'}</div>
+          <div class="kr-stock-card-metric-lbl">배당CAGR</div>
+        </div>
+        <div class="kr-stock-card-metric">
+          <div class="kr-stock-card-metric-val" style="color:${t2xColor}">${t2xTotal?t2xTotal+'년':t2xDiv?t2xDiv+'년':'—'}</div>
+          <div class="kr-stock-card-metric-lbl">투자2배</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// 관심종목 전체 삭제
+function clearAllStocks() {
+  const cnt = Object.keys(STATE.stocks).length;
+  if (!cnt) { alert('관심종목이 없습니다.'); return; }
+  if (!confirm(`관심종목 ${cnt}개를 모두 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`)) return;
+  STATE.stocks = {};
+  STATE.stockOrder = [];
+  STATE.selectedStock = null;
+  save();
+  renderAll();
+  if (typeof renderKrMobileCards === 'function') renderKrMobileCards();
+  alert('✅ 관심종목이 모두 삭제됐습니다.');
+}
+
+// 잘못 들어간 대량 데이터 자동 정리
+function cleanupBadStockData() {
+  const cnt = Object.keys(STATE.stocks).length;
+  if (cnt > 100) {
+    console.warn(`관심종목 ${cnt}개 감지 → 자동 초기화`);
+    STATE.stocks = {};
+    STATE.stockOrder = [];
+    STATE.selectedStock = null;
+    save();
+    return true;
+  }
+  return false;
+}
+
+// 모바일에서 상세 패널 표시
+function krShowDetail() {
+  if (!isMobile()) return;
+  const detail = document.getElementById('detail-container');
+  if (detail) {
+    detail.style.display = 'block';
+    detail.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
 function renderSidebar() {
   const names = getOrderedStocks();
   $('sb-count').textContent = '(' + names.length + ')';
