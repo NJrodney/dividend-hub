@@ -261,8 +261,9 @@ def kr_quotes():
 
 def fetch_kr_quote_naver(code):
     """
-    네이버 금융에서 한국 주식 현재가 크롤링
-    https://finance.naver.com/item/main.nhn?code=005930
+    한국 주식/ETF 데이터 조회
+    - 현재가/등락률: 네이버 금융 크롤링
+    - 주가 CAGR 5Y, 배당 CAGR 5Y: yfinance (KS/KQ 형식)
     """
     cached = get_cached(f'KR:{code}')
     if cached:
@@ -297,7 +298,6 @@ def fetch_kr_quote_naver(code):
         change    = None
         changePct = None
         change_el = soup.select_one('.no_exday .blind')
-        pct_el    = soup.select_one('.no_exday em .blind')
 
         # 상승/하락 판단
         up_el   = soup.select_one('.no_exday .up')
@@ -316,19 +316,66 @@ def fetch_kr_quote_naver(code):
             txt = el.get_text(strip=True).replace('%', '').replace(',', '')
             try:
                 val = float(txt)
-                if 0 < abs(val) < 30:  # 등락률 범위 필터
+                if 0 < abs(val) < 30:
                     changePct = sign * abs(val)
                     break
             except:
                 pass
 
+        # ── yfinance로 CAGR 데이터 추가 ──────────────────────
+        price_cagr_5y = None
+        div_cagr_5y   = None
+        live_yield    = None
+        dividend_rate = None
+
+        try:
+            import pandas as pd
+            # 코스피/코스닥 자동 판별
+            yf_symbol = f"{code}.KQ" if code[0] in ('2','3','4','5','6','7','8','9') else f"{code}.KS"
+            t = yf.Ticker(yf_symbol)
+
+            # 5년 주가 CAGR
+            hist5y = t.history(period='5y', auto_adjust=True)
+            hist5y_clean = hist5y['Close'].dropna()
+            if not hist5y_clean.empty and price:
+                price_5y_ago = float(hist5y_clean.iloc[0])
+                if price_5y_ago > 0:
+                    price_cagr_5y = round(((price / price_5y_ago) ** (1/5) - 1) * 100, 2)
+
+            # 배당 CAGR 5Y
+            div_hist = t.dividends
+            if not div_hist.empty:
+                now = pd.Timestamp.now(tz='UTC')
+                div_recent = div_hist[div_hist.index >= now - pd.DateOffset(years=1)]
+                div_5yago  = div_hist[
+                    (div_hist.index >= now - pd.DateOffset(years=6)) &
+                    (div_hist.index <  now - pd.DateOffset(years=4))
+                ]
+                recent_sum = float(div_recent.sum()) if not div_recent.empty else None
+                old_sum    = float(div_5yago.sum())  if not div_5yago.empty  else None
+                if recent_sum and old_sum and old_sum > 0 and recent_sum > 0:
+                    div_cagr_5y = round(((recent_sum / old_sum) ** (1/5) - 1) * 100, 2)
+                    if div_cagr_5y < -30 or div_cagr_5y > 100:
+                        div_cagr_5y = None
+                # 배당수익률
+                if recent_sum and price:
+                    # ETF 분배금은 원화이므로 현재가로 나눔
+                    live_yield = round(recent_sum / price * 100, 2) if recent_sum < price else None
+                dividend_rate = round(recent_sum, 0) if recent_sum else None
+        except Exception as ye:
+            pass  # yfinance 실패해도 네이버 데이터는 반환
+
         result = {
-            'symbol':    code,
-            'krCode':    code,
-            'price':     price,
-            'change':    change,
-            'changePct': changePct,
-            'cachedAt':  datetime.now().strftime('%H:%M:%S'),
+            'symbol':       code,
+            'krCode':       code,
+            'price':        price,
+            'change':       change,
+            'changePct':    changePct,
+            'priceCagr5y':  price_cagr_5y,
+            'divCagr5y':    div_cagr_5y,
+            'liveYield':    live_yield,
+            'dividendRate': dividend_rate,
+            'cachedAt':     datetime.now().strftime('%H:%M:%S'),
         }
         set_cached(f'KR:{code}', result)
         return result
