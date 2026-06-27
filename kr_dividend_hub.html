@@ -408,6 +408,7 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
     <div id="kr-mobile-toolbar" style="display:none;gap:8px;margin-bottom:10px;align-items:center">
       <button onclick="openAdd()" style="background:var(--info);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;flex:1">＋ 종목 추가</button>
       <button onclick="loadKrQuotes()" style="background:var(--info);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600">⚡ 실시간</button>
+      <button onclick="clearAllStocks()" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600">🗑 전체삭제</button>
     </div>
     <div id="kr-mobile-cards"></div>
     <div id="wl-container">
@@ -1296,6 +1297,36 @@ function krSwitchTab(tab) {
 }
 
 // 모바일 관심종목 카드 렌더
+// 관심종목 전체 삭제
+function clearAllStocks() {
+  const cnt = Object.keys(STATE.stocks).length;
+  if (!cnt) { alert('관심종목이 없습니다.'); return; }
+  if (!confirm(`관심종목 ${cnt}개를 모두 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`)) return;
+  STATE.stocks = {};
+  STATE.stockOrder = [];
+  STATE.selectedStock = null;
+  save();
+  renderAll();
+  if (typeof renderKrMobileCards === 'function') renderKrMobileCards();
+  alert('✅ 관심종목이 모두 삭제됐습니다.');
+}
+
+// 잘못 들어간 대량 데이터 자동 정리
+// dart_dividend.json이 STATE.stocks에 잘못 들어간 경우 감지 후 제거
+function cleanupBadStockData() {
+  const cnt = Object.keys(STATE.stocks).length;
+  // 관심종목이 100개 초과면 잘못 들어간 것으로 판단
+  if (cnt > 100) {
+    console.warn(`관심종목 ${cnt}개 감지 → 자동 초기화`);
+    STATE.stocks = {};
+    STATE.stockOrder = [];
+    STATE.selectedStock = null;
+    save();
+    return true;
+  }
+  return false;
+}
+
 function renderKrMobileCards() {
   const toolbar = document.getElementById('kr-mobile-toolbar');
   const cardList = document.getElementById('kr-mobile-cards');
@@ -4530,6 +4561,8 @@ if (!STATE.allStocks || !Object.keys(STATE.allStocks).length) {
 }
 
 renderAll();
+// 잘못 들어간 대량 데이터 자동 정리
+if (cleanupBadStockData()) renderAll();
 setTimeout(initMobile, 100);
 // 서버에서 JSON 자동 로드 (데이터 없을 때만)
 setTimeout(autoLoadJsonFromServer, 500);
