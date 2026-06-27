@@ -745,15 +745,26 @@ async function autoLoadJsonFromServer() {
         for (const [name, d] of Object.entries(divs)) {
           if (typeof d !== 'object') continue;
           const years = d.years_data ? Object.keys(d.years_data).map(Number).sort() : [];
+          const dps   = years.map(y => d.years_data[y]?.dps ?? 0);
+          const dy    = years.map(y => d.years_data[y]?.div_yield ?? 0);
           STATE.dartData[name] = {
             code:      d.stock_code,
-            years:     years,
-            dps:       years.map(y => d.years_data[y]?.dps ?? 0),
-            dy:        years.map(y => d.years_data[y]?.div_yield ?? 0),
+            years,
+            dps,
+            dy,
             highdiv:   d.highdiv ?? false,
             sector:    d.sector,
             stockType: d.stock_type,
           };
+          // 이미 관심종목에 있는 종목이면 배당 이력 즉시 연결
+          if (STATE.stocks[name]) {
+            if (!STATE.stocks[name].dps || !STATE.stocks[name].dps.length) {
+              STATE.stocks[name].yrs = years;
+              STATE.stocks[name].dps = dps;
+              STATE.stocks[name].dy  = dy;
+            }
+            if (d.highdiv) STATE.stocks[name].highdiv = true;
+          }
         }
         console.log(`dart_dividend 로드: ${Object.keys(STATE.dartData).length}개`);
       }
@@ -803,6 +814,12 @@ async function autoLoadJsonFromServer() {
     if (typeof renderScreener === 'function') renderScreener();
     // 벤치마크 ETF 자동 조회
     autoLoadBenchmark();
+    // 모바일 카드 재렌더링 (데이터 로드 완료 후)
+    if (typeof renderKrMobileCards === 'function') {
+      setTimeout(() => {
+        renderKrMobileCards();
+      }, 300);
+    }
     console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료, allStocks: ${Object.keys(STATE.allStocks||{}).length}개`);
   }
 }
