@@ -782,7 +782,8 @@ async function autoLoadJsonFromServer() {
     // 스크리너 자동으로 전체시장으로 전환
     STATE.screenerSource = 'all';
     if (typeof renderScreener === 'function') renderScreener();
-    if (typeof renderKrBenchmark === 'function') renderKrBenchmark();
+    // 벤치마크 ETF 자동 조회
+    autoLoadBenchmark();
     console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료, allStocks: ${Object.keys(STATE.allStocks||{}).length}개`);
   }
 }
@@ -2320,6 +2321,30 @@ const KR_BENCHMARKS = [
     ]
   }
 ];
+
+// 벤치마크 ETF 자동 조회
+async function autoLoadBenchmark() {
+  const bmCodes = KR_BENCHMARKS.flatMap(g => g.items.map(b => b.code));
+  const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:5000' : window.location.origin;
+
+  try {
+    const res = await fetch(`${base}/kr/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes: bmCodes }),
+    });
+    if (!res.ok) return;
+    const json = await res.json();
+    Object.entries(json.data || {}).forEach(([code, q]) => {
+      if (q && q.price && !q.error) krLiveCache[code] = q;
+    });
+    renderKrBenchmark();
+    console.log(`✅ 벤치마크 ETF ${Object.keys(json.data||{}).length}개 자동 로드`);
+  } catch(e) {
+    console.warn('벤치마크 자동 로드 실패:', e);
+  }
+}
 
 function renderKrBenchmark() {
   const wrap = document.getElementById('kr-benchmark-wrap');
