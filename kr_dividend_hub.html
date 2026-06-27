@@ -316,6 +316,8 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
   .hd-meta button { font-size: 11px; padding: 4px 8px; }
   .hd-br { font-size: 11px; padding: 4px 8px; }
   #kr-quote-status { display: none; }
+  /* PC 탭 숨김 */
+  #kr-pc-tabs { display: none !important; }
 
   /* 레이아웃 */
   .layout { display: block; min-height: calc(100vh - 56px - 56px); }
@@ -360,6 +362,23 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
     <div class="hd-t">📊 배당주 통합 분석 허브</div>
     <div class="hd-s">Watchlist · Screener · DDM · Relative Valuation</div>
   </div>
+
+  <!-- PC용 탭 메뉴 -->
+  <div id="kr-pc-tabs" style="display:flex;gap:0;align-items:center">
+    <button class="tab-btn active" id="kr-tab-wl" onclick="krPcSwitchTab('wl')"
+      style="font-size:13px;padding:6px 14px;border:none;border-bottom:2px solid var(--info);color:var(--info);background:none;cursor:pointer;font-weight:500">
+      📋 관심종목
+    </button>
+    <button class="tab-btn" id="kr-tab-screener" onclick="krPcSwitchTab('screener')"
+      style="font-size:13px;padding:6px 14px;border:none;border-bottom:2px solid transparent;color:var(--txt2);background:none;cursor:pointer;font-weight:500">
+      🔍 스크리너
+    </button>
+    <button class="tab-btn" id="kr-tab-benchmark" onclick="krPcSwitchTab('benchmark')"
+      style="font-size:13px;padding:6px 14px;border:none;border-bottom:2px solid transparent;color:var(--txt2);background:none;cursor:pointer;font-weight:500">
+      📈 벤치마크
+    </button>
+  </div>
+
   <div class="hd-meta">
     <div class="hd-br">국고채 3Y <b id="hd-br">—</b></div>
     <span id="kr-quote-status" style="font-size:11px;color:var(--txt3)">실시간 미로드</span>
@@ -1253,6 +1272,49 @@ function renderHeader() {
 function isMobile() { return window.innerWidth <= 768; }
 
 // 모바일 탭 전환
+function krPcSwitchTab(tab) {
+  if (isMobile()) return;
+
+  // 탭 버튼 active 상태
+  ['wl','screener','benchmark'].forEach(t => {
+    const btn = document.getElementById('kr-tab-'+t);
+    if (btn) {
+      btn.style.borderBottomColor = t === tab ? 'var(--info)' : 'transparent';
+      btn.style.color = t === tab ? 'var(--info)' : 'var(--txt2)';
+    }
+  });
+
+  const layout      = document.querySelector('.layout');
+  const benchWrap   = document.getElementById('kr-benchmark-wrap');
+  const benchSection = benchWrap ? benchWrap.parentElement : null;
+
+  // 모두 숨기기
+  if (layout)       layout.style.display = 'none';
+  if (benchSection) benchSection.style.display = 'none';
+
+  if (tab === 'wl') {
+    if (layout) layout.style.display = '';
+    const sc = document.querySelector('.sc');
+    if (sc) sc.style.display = 'none';
+
+  } else if (tab === 'screener') {
+    if (layout) layout.style.display = '';
+    const sc = document.querySelector('.sc');
+    if (sc) sc.style.display = 'block';
+    // 관심종목 패널 숨김
+    const wl = document.getElementById('wl-container');
+    if (wl) wl.style.display = 'none';
+    const detail = document.getElementById('detail-container');
+    if (detail) detail.style.display = 'none';
+    STATE.screenerSource = 'all';
+    renderScreener();
+
+  } else if (tab === 'benchmark') {
+    if (benchSection) benchSection.style.display = 'block';
+    renderKrBenchmark();
+  }
+}
+
 function krSwitchTab(tab) {
   if (!isMobile()) return;
 
@@ -1264,9 +1326,7 @@ function krSwitchTab(tab) {
   // 모든 콘텐츠 숨기기
   const layout    = document.querySelector('.layout');
   const benchWrap = document.getElementById('kr-benchmark-wrap');
-  const benchSection = benchWrap
-    ? (benchWrap.closest('div[style*="border-top"]') || benchWrap.parentElement)
-    : null;
+  const benchSection = benchWrap ? benchWrap.parentElement : null;
 
   if (layout)       layout.style.display = 'none';
   if (benchSection) benchSection.style.display = 'none';
