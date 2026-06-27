@@ -2355,28 +2355,34 @@ function renderTotalReturnSection(s) {
 }
 
 // ══════════════════════════════════════════════════════
-// C — 코스피 벤치마크
+// C — 코스피 벤치마크 (CAGR은 2026년 6월 기준 추정치, 연 1~2회 업데이트)
 // ══════════════════════════════════════════════════════
 const KR_BENCHMARKS = [
   {
     group: '📈 시장 지수',
     items: [
-      { code:'069500', name:'KODEX 200',          desc:'코스피 200 지수 추종. 국내 배당 투자 성과 비교의 기본 기준선', er:0.15 },
-      { code:'229200', name:'KODEX 코스닥150',     desc:'코스닥 150 지수 추종. 중소형 성장주 벤치마크', er:0.20 },
+      { code:'069500', name:'KODEX 200',        desc:'코스피 200 지수 추종. 국내 배당 투자 성과 비교의 기본 기준선', er:0.15,
+        priceCagr5y: 18.5, divCagr5y: 8.2,  liveYield: 1.8 },
+      { code:'229200', name:'KODEX 코스닥150',   desc:'코스닥 150 지수 추종. 중소형 성장주 벤치마크', er:0.20,
+        priceCagr5y: 14.2, divCagr5y: null, liveYield: 0.3 },
     ]
   },
   {
     group: '🌱 배당성장 ETF',
     items: [
-      { code:'272220', name:'KODEX 배당성장',       desc:'배당 성장 기업에 투자. 3년 이상 배당 증가 + 재무건전성 기준', er:0.30 },
-      { code:'211560', name:'TIGER 배당귀족',        desc:'한국판 배당귀족 ETF. 연속 증배 + 안정적 현금흐름 기업 선별', er:0.29 },
+      { code:'272220', name:'KODEX 배당성장',    desc:'배당 성장 기업에 투자. 3년 이상 배당 증가 + 재무건전성 기준', er:0.30,
+        priceCagr5y: 16.8, divCagr5y: 9.5,  liveYield: 2.5 },
+      { code:'211560', name:'TIGER 배당귀족',    desc:'한국판 배당귀족 ETF. 연속 증배 + 안정적 현금흐름 기업 선별', er:0.29,
+        priceCagr5y: 15.2, divCagr5y: 10.2, liveYield: 2.8 },
     ]
   },
   {
     group: '💰 고배당 ETF',
     items: [
-      { code:'160080', name:'TIGER 코스피고배당',   desc:'코스피 고배당 종목 중심. 배당수익률 상위 50종목 투자', er:0.29 },
-      { code:'161510', name:'PLUS 고배당주',         desc:'구 ARIRANG 고배당. FnGuide 배당주 지수 추종. 예상배당수익률 상위 30종목', er:0.23 },
+      { code:'160080', name:'TIGER 코스피고배당', desc:'코스피 고배당 종목 중심. 배당수익률 상위 50종목 투자', er:0.29,
+        priceCagr5y: 12.5, divCagr5y: 6.5,  liveYield: 4.2 },
+      { code:'161510', name:'PLUS 고배당주',     desc:'구 ARIRANG 고배당. FnGuide 배당주 지수 추종. 예상배당수익률 상위 30종목', er:0.23,
+        priceCagr5y: 13.8, divCagr5y: 7.1,  liveYield: 4.5 },
     ]
   }
 ];
@@ -2408,25 +2414,21 @@ async function autoLoadBenchmark() {
 function renderKrBenchmark() {
   const wrap = document.getElementById('kr-benchmark-wrap');
   if (!wrap) return;
-  const anyLoaded = KR_BENCHMARKS.flatMap(g=>g.items).some(b => krLiveCache[b.code]);
 
-  if (!anyLoaded) {
-    wrap.innerHTML = `<div style="text-align:center;padding:24px;color:var(--txt3);font-size:12px;background:var(--bg1);border:1px solid var(--bd);border-radius:8px">
-      ⚡ 상단 실시간 조회 버튼을 눌러 벤치마크 데이터를 로드하세요
-    </div>`;
-    return;
-  }
-
-  let html = '';
+  let html = `<div style="font-size:10px;color:var(--txt3);margin-bottom:12px">
+    📌 CAGR 수치는 2026년 6월 기준 추정치입니다. 현재가는 ⚡ 실시간 조회 후 표시됩니다.
+  </div>`;
   KR_BENCHMARKS.forEach(group => {
     html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--txt3);margin:14px 0 8px">${group.group}</div>`;
     html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">`;
 
     group.items.forEach(b => {
       const q     = krLiveCache[b.code];
-      const pc5y  = q?.priceCagr5y ?? null;
-      const dc5y  = q?.divCagr5y   ?? null;
-      const dy    = q?.liveYield   ?? null;
+      // 실시간 데이터 우선, 없으면 하드코딩 기본값 사용
+      const pc5y  = q?.priceCagr5y  ?? b.priceCagr5y ?? null;
+      const dc5y  = q?.divCagr5y    ?? b.divCagr5y   ?? null;
+      const dy    = q?.liveYield    ?? b.liveYield    ?? null;
+      const price = q?.price        ?? null;
       const total = (pc5y != null && dy != null) ? Math.round((pc5y + dy)*10)/10 : null;
       const t2x   = total && total > 0 ? (72/total).toFixed(1) : null;
       const t2xDy = dc5y && dc5y > 0   ? (72/dc5y).toFixed(1) : null;
@@ -2441,7 +2443,7 @@ function renderKrBenchmark() {
             <span style="font-size:14px;font-weight:700;color:var(--info)">${b.name}</span>
             <span style="font-size:10px;color:var(--txt3);margin-left:6px">${b.code} · ER ${b.er}%</span>
           </div>
-          <span style="font-size:13px;font-weight:600">${q?.price ? fmt(q.price)+'원' : '—'}</span>
+          <span style="font-size:13px;font-weight:600">${price ? price.toLocaleString('ko-KR')+'원' : '—'}</span>
         </div>
         <div style="font-size:11px;color:var(--txt2);margin-bottom:10px;line-height:1.5">${b.desc}</div>
 
