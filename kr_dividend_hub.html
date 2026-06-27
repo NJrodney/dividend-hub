@@ -1254,188 +1254,60 @@ function isMobile() { return window.innerWidth <= 768; }
 
 // 모바일 탭 전환
 function krSwitchTab(tab) {
+  if (!isMobile()) return;
+
   ['wl','screener','benchmark'].forEach(t => {
     const btn = document.getElementById('kr-mnav-'+t);
     if (btn) btn.classList.toggle('active', t === tab);
   });
 
-  // 섹션 표시/숨김
-  const mainSections = document.querySelectorAll('.main > *');
-  mainSections.forEach(el => {
-    if (el.id === 'kr-mobile-toolbar' || el.id === 'kr-mobile-cards') return;
-    el.style.display = '';
-  });
+  // 모든 콘텐츠 숨기기
+  const layout    = document.querySelector('.layout');
+  const benchWrap = document.getElementById('kr-benchmark-wrap');
+  const benchSection = benchWrap
+    ? (benchWrap.closest('div[style*="border-top"]') || benchWrap.parentElement)
+    : null;
+
+  if (layout)       layout.style.display = 'none';
+  if (benchSection) benchSection.style.display = 'none';
 
   if (tab === 'wl') {
-    // 스크리너, 벤치마크 숨김
+    if (layout) layout.style.display = '';
     const sc = document.querySelector('.sc');
     if (sc) sc.style.display = 'none';
-    const bwrap = document.getElementById('kr-benchmark-wrap');
-    if (bwrap) {
-      const section = bwrap.closest('div[style*="padding"]') || bwrap.parentElement;
-      if (section) section.style.display = 'none';
-    }
-    // 관심종목: 카드 + 스크리너 숨김
-    document.querySelectorAll('.sc, .sec-lbl + .sc').forEach(el => el.style.display = 'none');
-    const benchmarkWrap = document.getElementById('kr-benchmark-wrap');
-    if (benchmarkWrap) benchmarkWrap.closest('div').style.display = 'none';
-    renderKrMobileCards();
-  } else if (tab === 'screener') {
-    // 관심종목 카드/툴바 숨김
-    const mobileCards = document.getElementById('kr-mobile-cards');
-    const mobileToolbar = document.getElementById('kr-mobile-toolbar');
-    if (mobileCards) mobileCards.style.display = 'none';
-    if (mobileToolbar) mobileToolbar.style.display = 'none';
-    // 상세패널 숨김
+    const wl = document.getElementById('wl-container');
+    if (wl) wl.style.display = 'none';
     const detail = document.getElementById('detail-container');
     if (detail) detail.style.display = 'none';
-    // 관심종목 사이드바 숨김
-    const wlContainer = document.getElementById('wl-container');
-    if (wlContainer) wlContainer.style.display = 'none';
-    // 벤치마크 숨김
-    const bwrap = document.getElementById('kr-benchmark-wrap');
-    if (bwrap) {
-      const section = bwrap.closest('div[style*="padding"]') || bwrap.parentElement;
-      if (section) section.style.display = 'none';
-    }
-    // 스크리너 표시
+    const toolbar = document.getElementById('kr-mobile-toolbar');
+    if (toolbar) toolbar.style.display = 'flex';
+    const cards = document.getElementById('kr-mobile-cards');
+    if (cards) cards.style.display = 'block';
+    if (typeof renderKrMobileCards === "function") renderKrMobileCards();
+
+  } else if (tab === 'screener') {
+    if (layout) layout.style.display = '';
     const sc = document.querySelector('.sc');
     if (sc) sc.style.display = 'block';
+    const wl = document.getElementById('wl-container');
+    if (wl) wl.style.display = 'none';
+    const detail = document.getElementById('detail-container');
+    if (detail) detail.style.display = 'none';
+    const toolbar = document.getElementById('kr-mobile-toolbar');
+    if (toolbar) toolbar.style.display = 'none';
+    const cards = document.getElementById('kr-mobile-cards');
+    if (cards) cards.style.display = 'none';
+    STATE.screenerSource = 'all';
     renderScreener();
+
   } else if (tab === 'benchmark') {
-    // 스크리너 숨김
-    const sc = document.querySelector('.sc');
-    if (sc) sc.style.display = 'none';
-    document.getElementById('wl-container').style.display = 'none';
-    document.getElementById('detail-container').style.display = 'none';
-    document.getElementById('kr-mobile-cards').style.display = 'none';
-    document.getElementById('kr-mobile-toolbar').style.display = 'none';
-    // 벤치마크 섹션 표시
-    const bwrap = document.getElementById('kr-benchmark-wrap');
-    if (bwrap) {
-      const section = bwrap.closest('div[style*="padding"]') || bwrap.parentElement;
-      if (section) section.style.display = 'block';
-    }
+    if (benchSection) benchSection.style.display = 'block';
     renderKrBenchmark();
   }
 }
 
-// 모바일 관심종목 카드 렌더
-// 관심종목 전체 삭제
-function clearAllStocks() {
-  const cnt = Object.keys(STATE.stocks).length;
-  if (!cnt) { alert('관심종목이 없습니다.'); return; }
-  if (!confirm(`관심종목 ${cnt}개를 모두 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`)) return;
-  STATE.stocks = {};
-  STATE.stockOrder = [];
-  STATE.selectedStock = null;
-  save();
-  renderAll();
-  if (typeof renderKrMobileCards === 'function') renderKrMobileCards();
-  alert('✅ 관심종목이 모두 삭제됐습니다.');
-}
-
-// 잘못 들어간 대량 데이터 자동 정리
-// dart_dividend.json이 STATE.stocks에 잘못 들어간 경우 감지 후 제거
-function cleanupBadStockData() {
-  const cnt = Object.keys(STATE.stocks).length;
-  // 관심종목이 100개 초과면 잘못 들어간 것으로 판단
-  if (cnt > 100) {
-    console.warn(`관심종목 ${cnt}개 감지 → 자동 초기화`);
-    STATE.stocks = {};
-    STATE.stockOrder = [];
-    STATE.selectedStock = null;
-    save();
-    return true;
-  }
-  return false;
-}
-
-function renderKrMobileCards() {
-  const toolbar = document.getElementById('kr-mobile-toolbar');
-  const cardList = document.getElementById('kr-mobile-cards');
-  if (!toolbar || !cardList) return;
-
-  toolbar.style.display = 'flex';
-  const names = getOrderedStocks();
-
-  if (!names.length) {
-    cardList.innerHTML = `<div class="empty">
-      <h3>관심종목 없음</h3>
-      <p>위 <b>＋ 종목 추가</b> 버튼을 눌러 시작하세요</p>
-    </div>`;
-    return;
-  }
-
-  cardList.innerHTML = names.map(n => {
-    const s = STATE.stocks[n];
-    const q = s.code ? (krLiveCache[s.code] || null) : null;
-    const stab = calcStability(s);
-    const dyCur = currentDYofStock(s);
-    const dyPub = latestDY(s);
-    const dy = dyCur ?? dyPub;
-    const dgr = stab?.cagr3 ?? stab?.cagrAll ?? null;
-    const t2xDiv = dgr && dgr > 0 ? (72/dgr).toFixed(1) : null;
-    const pc5y = q?.priceCagr5y ?? null;
-    const totalEst = (pc5y != null && dy != null) ? Math.round((pc5y+dy)*10)/10 : null;
-    const t2xTotal = totalEst && totalEst > 0 ? (72/totalEst).toFixed(1) : null;
-    const price = s.cp ? s.cp.toLocaleString('ko-KR') + '원' : '—';
-    const dyColor = dy == null ? 'var(--txt3)' : dy >= 5 ? 'var(--danger)' : dy >= 3 ? 'var(--success)' : 'var(--warning)';
-    const t2xColor = t2xTotal == null ? 'var(--txt3)'
-      : parseFloat(t2xTotal) <= 5 ? 'var(--success)'
-      : parseFloat(t2xTotal) <= 10 ? 'var(--warning)' : 'var(--danger)';
-    const pref = s.stock_type === 'preferred' ? '<span class="pref-badge">우</span>' : '';
-    const hd   = s.highdiv ? '<span class="highdiv-badge">분</span>' : '';
-    const changeBadge = q?.changePct != null
-      ? `<span style="font-size:11px;color:${q.changePct>=0?'var(--success)':'var(--danger)'}">${q.changePct>=0?'+':''}${q.changePct}%</span>`
-      : '';
-
-    return `<div class="kr-stock-card" onclick="selectStock('${n}');krShowDetail()">
-      <div class="kr-stock-card-top">
-        <div>
-          <div class="kr-stock-card-name">${n}${pref}${hd}</div>
-          <div class="kr-stock-card-code">${s.code||''} · ${s.sector||'섹터미지정'}</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:13px;font-weight:600">${price}</div>
-          <div>${changeBadge}</div>
-        </div>
-      </div>
-      <div class="kr-stock-card-metrics">
-        <div class="kr-stock-card-metric">
-          <div class="kr-stock-card-metric-val" style="color:${dyColor}">${dy!=null?dy.toFixed(1)+'%':'—'}</div>
-          <div class="kr-stock-card-metric-lbl">배당수익률</div>
-        </div>
-        <div class="kr-stock-card-metric">
-          <div class="kr-stock-card-metric-val" style="color:${dgr!=null?dgr>=8?'var(--success)':dgr>=5?'var(--info)':'var(--warning)':'var(--txt3)'}">${dgr!=null?dgr.toFixed(1)+'%':'—'}</div>
-          <div class="kr-stock-card-metric-lbl">배당CAGR</div>
-        </div>
-        <div class="kr-stock-card-metric">
-          <div class="kr-stock-card-metric-val" style="color:${t2xColor}">${t2xTotal?t2xTotal+'년':t2xDiv?t2xDiv+'년':'—'}</div>
-          <div class="kr-stock-card-metric-lbl">투자2배</div>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// 모바일에서 상세 패널 표시
-function krShowDetail() {
-  if (!isMobile()) return;
-  const detail = document.getElementById('detail-container');
-  if (detail) {
-    detail.style.display = 'block';
-    detail.scrollIntoView({ behavior: 'smooth' });
-  }
-}
-
-// 모바일 초기화
 function initMobile() {
   if (!isMobile()) return;
-  // 스크리너 초기 숨김
-  const sc = document.querySelector('.sc');
-  if (sc) sc.style.display = 'none';
-  // 기본 탭: 관심종목
   krSwitchTab('wl');
 }
 
@@ -2224,7 +2096,7 @@ async function loadKrQuotes() {
   btn.disabled = false;
   save();
   renderAll();
-  if (isMobile()) renderKrMobileCards();
+  if (isMobile()) if (typeof renderKrMobileCards === "function") renderKrMobileCards();
 }
 
 // ══════════════════════════════════════════════════════
@@ -4577,7 +4449,7 @@ function renderAll() {
   renderWatchlist();
   renderDetail();
   renderScreener();
-  if (isMobile()) renderKrMobileCards();
+  if (isMobile()) if (typeof renderKrMobileCards === "function") renderKrMobileCards();
 }
 
 // ── Init ───────────────────────────────────────────────────
@@ -4610,7 +4482,7 @@ if (!STATE.allStocks || !Object.keys(STATE.allStocks).length) {
 
 renderAll();
 // 잘못 들어간 대량 데이터 자동 정리 후 서버에서 JSON 로드
-cleanupBadStockData();
+if (typeof cleanupBadStockData === "function") cleanupBadStockData();
 setTimeout(initMobile, 100);
 setTimeout(autoLoadJsonFromServer, 800);
 </script>
