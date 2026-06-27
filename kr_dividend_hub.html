@@ -774,11 +774,15 @@ async function autoLoadJsonFromServer() {
   }
 
   if (loaded > 0) {
-    // BR_RECENT 이상값 보정 (localStorage 잔류 데이터 대비)
+    // BR_RECENT 이상값 보정
     if (STATE.BR_RECENT > 100) STATE.BR_RECENT = STATE.BR_RECENT / 1000;
     save();
     renderAll();
     if (typeof initMobile === 'function') setTimeout(initMobile, 100);
+    // 스크리너 자동으로 전체시장으로 전환
+    STATE.screenerSource = 'all';
+    if (typeof renderScreener === 'function') renderScreener();
+    if (typeof renderKrBenchmark === 'function') renderKrBenchmark();
     console.log(`✅ 서버에서 JSON ${loaded}개 자동 로드 완료, allStocks: ${Object.keys(STATE.allStocks||{}).length}개`);
   }
 }
@@ -4561,11 +4565,10 @@ if (!STATE.allStocks || !Object.keys(STATE.allStocks).length) {
 }
 
 renderAll();
-// 잘못 들어간 대량 데이터 자동 정리
-if (cleanupBadStockData()) renderAll();
+// 잘못 들어간 대량 데이터 자동 정리 후 서버에서 JSON 로드
+cleanupBadStockData();
 setTimeout(initMobile, 100);
-// 서버에서 JSON 자동 로드 (데이터 없을 때만)
-setTimeout(autoLoadJsonFromServer, 500);
+setTimeout(autoLoadJsonFromServer, 800);
 </script>
 </body>
 </html>
