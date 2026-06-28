@@ -21,7 +21,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # ── 캐시 (같은 종목 반복 조회 방지, 15분 유효) ──────────
 _cache = {}
 _cache_lock = threading.Lock()
-CACHE_TTL = 900  # 15분
+CACHE_TTL = 3600  # 1시간
 
 def get_cached(ticker):
     with _cache_lock:

@@ -583,8 +583,6 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
 // UNIVERSE DATA
 // ═══════════════════════════════════════════════
 const UNI = [
-// L1 — 안정 코어 (25년+ 연속증배)
-// yAvg=5년 평균수익률, yHigh=5년 고점수익률(저평가구간), yLow=5년 저점수익률(고평가구간)
 {t:"KO",  n:"Coca-Cola",            l:"L1",s:"Consumer Staples", str:62,d5:5.1, d10:4.2, y:3.1,p:68, c:"mega", yAvg:2.9, yHigh:3.6, yLow:2.2},
 {t:"PG",  n:"Procter & Gamble",     l:"L1",s:"Consumer Staples", str:68,d5:5.4, d10:5.0, y:2.4,p:60, c:"mega", yAvg:2.3, yHigh:2.9, yLow:1.8},
 {t:"JNJ", n:"Johnson & Johnson",    l:"L1",s:"Healthcare",       str:62,d5:5.3, d10:6.1, y:3.2,p:45, c:"mega", yAvg:2.8, yHigh:3.5, yLow:2.2},
@@ -622,8 +620,6 @@ const UNI = [
 {t:"MDT", n:"Medtronic",            l:"L1",s:"Healthcare",       str:46,d5:3.8, d10:7.5, y:3.4,p:55, c:"mega", yAvg:2.8, yHigh:3.8, yLow:2.0},
 {t:"ED",  n:"Consolidated Edison",  l:"L1",s:"Utilities",        str:49,d5:2.5, d10:2.8, y:3.6,p:70, c:"large",yAvg:3.5, yHigh:4.5, yLow:2.8},
 {t:"WEC", n:"WEC Energy Group",     l:"L1",s:"Utilities",        str:21,d5:7.0, d10:7.5, y:3.5,p:65, c:"large",yAvg:2.8, yHigh:3.5, yLow:2.2},
-
-// L2 — 성장 주력 (10~24년, DGR 5Y ≥ 8%)
 {t:"ABBV",n:"AbbVie",               l:"L2",s:"Healthcare",       str:12,d5:7.9, d10:14.2,y:3.6,p:47, c:"mega", yAvg:3.8, yHigh:5.2, yLow:2.8},
 {t:"ACN", n:"Accenture",            l:"L2",s:"Technology",       str:14,d5:10.5,d10:10.8,y:1.9,p:42, c:"mega", yAvg:1.6, yHigh:2.1, yLow:1.1},
 {t:"AMAT",n:"Applied Materials",    l:"L2",s:"Technology",       str:10,d5:12.5,d10:11.8,y:1.0,p:16, c:"mega", yAvg:0.9, yHigh:1.5, yLow:0.5},
@@ -678,8 +674,6 @@ const UNI = [
 {t:"GGG", n:"Graco",                l:"L2",s:"Industrials",      str:25,d5:9.2, d10:11.5,y:1.2,p:35, c:"large",yAvg:1.2, yHigh:1.7, yLow:0.8},
 {t:"WSO", n:"Watsco",               l:"L2",s:"Industrials",      str:12,d5:10.2,d10:9.5, y:3.0,p:75, c:"large",yAvg:2.6, yHigh:3.5, yLow:1.9},
 {t:"MKTX",n:"MarketAxess",          l:"L2",s:"Financials",       str:18,d5:10.5,d10:18.5,y:1.5,p:50, c:"mid",  yAvg:1.2, yHigh:1.8, yLow:0.8},
-
-// L3 — 하이그로스 (DGR 5Y ≥ 12%, 성장 최우선)
 {t:"AAPL",n:"Apple",                l:"L3",s:"Technology",       str:12,d5:5.0, d10:8.5, y:0.5,p:15, c:"mega", yAvg:0.6, yHigh:0.9, yLow:0.4},
 {t:"AVGO",n:"Broadcom",             l:"L3",s:"Technology",       str:13,d5:21.5,d10:22.8,y:1.2,p:48, c:"mega", yAvg:2.0, yHigh:3.5, yLow:1.0},
 {t:"COST",n:"Costco",               l:"L3",s:"Consumer Staples", str:21,d5:13.8,d10:13.5,y:0.5,p:28, c:"mega", yAvg:0.7, yHigh:1.0, yLow:0.4},
@@ -693,8 +687,6 @@ const UNI = [
 {t:"DKS", n:"Dick's Sporting Goods",l:"L3",s:"Consumer Discret.",str:10,d5:38.5,d10:28.5,y:2.2,p:22, c:"large",yAvg:1.8, yHigh:2.9, yLow:1.0},
 {t:"LECO",n:"Lincoln Electric",     l:"L3",s:"Industrials",      str:28,d5:12.5,d10:12.2,y:1.4,p:30, c:"large",yAvg:1.3, yHigh:1.8, yLow:0.9},
 {t:"NVDA",n:"Nvidia",               l:"L3",s:"Technology",       str:12,d5:8.5, d10:12.5,y:0.0,p:2,  c:"mega", yAvg:0.1, yHigh:0.2, yLow:0.0},
-
-// L4 — 고배당 인컴 (수익률 3.5%+)
 {t:"MO",  n:"Altria Group",         l:"L4",s:"Consumer Staples", str:14,d5:4.2, d10:5.5, y:7.5,p:75, c:"mega", sub:"블루칩",yAvg:6.8, yHigh:9.5, yLow:5.2},
 {t:"PM",  n:"Philip Morris",        l:"L4",s:"Consumer Staples", str:16,d5:3.8, d10:4.5, y:5.2,p:88, c:"mega", sub:"블루칩",yAvg:5.0, yHigh:6.5, yLow:3.8},
 {t:"T",   n:"AT&T",                 l:"L4",s:"Communication",    str:0, d5:0.0, d10:0.0, y:4.8,p:55, c:"mega", sub:"블루칩",yAvg:5.5, yHigh:7.5, yLow:4.0},
@@ -731,120 +723,8 @@ const UNI = [
 {t:"NEE", n:"NextEra Energy",       l:"L4",s:"Utilities",        str:29,d5:10.5,d10:11.2,y:3.5,p:60, c:"mega", sub:"유틸리티",yAvg:2.5, yHigh:3.5, yLow:1.8},
 {t:"AEP", n:"American Elec. Power", l:"L4",s:"Utilities",        str:14,d5:5.8, d10:6.2, y:4.2,p:68, c:"large",sub:"유틸리티",yAvg:3.8, yHigh:4.8, yLow:3.0},
 {t:"D",   n:"Dominion Energy",      l:"L4",s:"Utilities",        str:0, d5:0.0, d10:0.0, y:4.8,p:80, c:"large",sub:"유틸리티",yAvg:4.5, yHigh:6.0, yLow:3.2},
-{t:"EXC", n:"Exelon",               l:"L4",s:"Utilities",        str:3, d5:4.5, d10:0.0, y:4.0,p:65, c:"large",sub:"유틸리티",yAvg:3.5, yHigh:4.5, yLow:2.8},
-{t:"ACN", n:"Accenture",            l:"L2",s:"Technology",       str:14,d5:10.5,d10:10.8,y:1.9,p:42, c:"mega"},
-{t:"AMAT",n:"Applied Materials",    l:"L2",s:"Technology",       str:10,d5:12.5,d10:11.8,y:1.0,p:16, c:"mega"},
-{t:"APH", n:"Amphenol",             l:"L2",s:"Technology",       str:12,d5:19.2,d10:17.5,y:1.0,p:22, c:"mega"},
-{t:"AXP", n:"American Express",     l:"L2",s:"Financials",       str:14,d5:14.8,d10:10.2,y:1.2,p:20, c:"mega"},
-{t:"BMI", n:"Badger Meter",         l:"L2",s:"Industrials",      str:32,d5:17.8,d10:14.2,y:0.6,p:23, c:"small"},
-{t:"BR",  n:"Broadridge Financial", l:"L2",s:"Technology",       str:17,d5:12.5,d10:12.0,y:1.8,p:50, c:"large"},
-{t:"CTAS",n:"Cintas",               l:"L2",s:"Industrials",      str:21,d5:17.5,d10:18.5,y:1.2,p:35, c:"mega"},
-{t:"DHR", n:"Danaher",              l:"L2",s:"Healthcare",       str:19,d5:11.5,d10:11.2,y:0.4,p:11, c:"mega"},
-{t:"DPZ", n:"Domino's Pizza",       l:"L2",s:"Consumer Discret.",str:12,d5:20.5,d10:21.5,y:1.4,p:40, c:"large"},
-{t:"FAST",n:"Fastenal",             l:"L2",s:"Industrials",      str:24,d5:11.8,d10:12.5,y:2.3,p:70, c:"large"},
-{t:"FDS", n:"FactSet Research",     l:"L2",s:"Technology",       str:24,d5:10.5,d10:12.2,y:0.9,p:38, c:"large"},
-{t:"GD",  n:"General Dynamics",     l:"L2",s:"Industrials",      str:32,d5:8.5, d10:9.2, y:2.1,p:40, c:"mega"},
-{t:"GRMN",n:"Garmin",               l:"L2",s:"Technology",       str:14,d5:8.5, d10:9.8, y:1.8,p:48, c:"large"},
-{t:"HD",  n:"Home Depot",           l:"L2",s:"Consumer Discret.",str:14,d5:12.5,d10:18.5,y:2.5,p:55, c:"mega"},
-{t:"HON", n:"Honeywell",            l:"L2",s:"Industrials",      str:14,d5:5.2, d10:9.5, y:2.1,p:48, c:"mega"},
-{t:"INTU",n:"Intuit",               l:"L2",s:"Technology",       str:12,d5:16.5,d10:17.2,y:0.7,p:22, c:"mega"},
-{t:"JKHY",n:"Jack Henry",           l:"L2",s:"Technology",       str:35,d5:8.5, d10:9.0, y:1.3,p:42, c:"mid"},
-{t:"JPM", n:"JPMorgan Chase",       l:"L2",s:"Financials",       str:14,d5:13.5,d10:11.5,y:2.2,p:28, c:"mega"},
-{t:"KLAC",n:"KLA Corp",             l:"L2",s:"Technology",       str:14,d5:20.5,d10:18.8,y:1.0,p:30, c:"mega"},
-{t:"LLY", n:"Eli Lilly",            l:"L2",s:"Healthcare",       str:10,d5:15.2,d10:9.8, y:0.7,p:60, c:"mega"},
-{t:"LMT", n:"Lockheed Martin",      l:"L2",s:"Industrials",      str:21,d5:7.5, d10:9.5, y:2.8,p:48, c:"mega"},
-{t:"LRCX",n:"Lam Research",         l:"L2",s:"Technology",       str:10,d5:22.5,d10:21.8,y:1.2,p:20, c:"mega"},
-{t:"MCO", n:"Moody's",              l:"L2",s:"Financials",       str:14,d5:13.8,d10:13.5,y:0.8,p:28, c:"mega"},
-{t:"MLI", n:"Mueller Industries",   l:"L2",s:"Materials",        str:12,d5:27.5,d10:21.5,y:1.2,p:15, c:"mid"},
-{t:"MMC", n:"Marsh & McLennan",     l:"L2",s:"Financials",       str:14,d5:12.5,d10:11.8,y:1.5,p:38, c:"mega"},
-{t:"MPWR",n:"Monolithic Power",     l:"L2",s:"Technology",       str:10,d5:17.2,d10:16.5,y:0.9,p:22, c:"large"},
-{t:"MSCI",n:"MSCI Inc",             l:"L2",s:"Financials",       str:12,d5:18.5,d10:17.8,y:1.2,p:35, c:"mega"},
-{t:"NOC", n:"Northrop Grumman",     l:"L2",s:"Industrials",      str:22,d5:9.8, d10:12.5,y:1.8,p:35, c:"mega"},
-{t:"NXPI",n:"NXP Semiconductors",   l:"L2",s:"Technology",       str:10,d5:19.5,d10:18.2,y:1.9,p:28, c:"mega"},
-{t:"ODFL",n:"Old Dominion Freight", l:"L2",s:"Industrials",      str:14,d5:31.5,d10:28.5,y:0.6,p:15, c:"large"},
-{t:"PAYX",n:"Paychex",              l:"L2",s:"Technology",       str:12,d5:10.2,d10:10.5,y:3.2,p:82, c:"mega"},
-{t:"POOL",n:"Pool Corp",            l:"L2",s:"Consumer Discret.",str:15,d5:16.5,d10:18.2,y:1.5,p:38, c:"large"},
-{t:"QCOM",n:"Qualcomm",             l:"L2",s:"Technology",       str:21,d5:6.8, d10:8.5, y:2.1,p:35, c:"mega"},
-{t:"RJF", n:"Raymond James",        l:"L2",s:"Financials",       str:14,d5:15.5,d10:13.2,y:1.3,p:22, c:"large"},
-{t:"RMD", n:"ResMed",               l:"L2",s:"Healthcare",       str:12,d5:8.5, d10:14.5,y:0.9,p:28, c:"large"},
-{t:"ROL", n:"Rollins",              l:"L2",s:"Consumer Discret.",str:24,d5:10.5,d10:12.8,y:1.4,p:55, c:"large"},
-{t:"ROST",n:"Ross Stores",          l:"L2",s:"Consumer Discret.",str:28,d5:18.8,d10:19.5,y:1.1,p:22, c:"mega"},
-{t:"SCHW",n:"Charles Schwab",       l:"L2",s:"Financials",       str:14,d5:16.2,d10:15.5,y:1.5,p:22, c:"mega"},
-{t:"TJX", n:"TJX Companies",        l:"L2",s:"Consumer Discret.",str:27,d5:13.5,d10:14.2,y:1.5,p:38, c:"mega"},
-{t:"TMO", n:"Thermo Fisher",        l:"L2",s:"Healthcare",       str:10,d5:16.5,d10:15.8,y:0.3,p:8,  c:"mega"},
-{t:"TSCO",n:"Tractor Supply",       l:"L2",s:"Consumer Discret.",str:14,d5:22.5,d10:21.8,y:2.0,p:42, c:"large"},
-{t:"TT",  n:"Trane Technologies",   l:"L2",s:"Industrials",      str:12,d5:10.5,d10:9.8, y:1.5,p:30, c:"mega"},
-{t:"UNH", n:"UnitedHealth Group",   l:"L2",s:"Healthcare",       str:14,d5:14.5,d10:18.5,y:1.8,p:30, c:"mega"},
-{t:"VRSK",n:"Verisk Analytics",     l:"L2",s:"Technology",       str:13,d5:12.5,d10:12.8,y:0.7,p:28, c:"large"},
-{t:"WSM", n:"Williams-Sonoma",      l:"L2",s:"Consumer Discret.",str:16,d5:24.5,d10:16.5,y:1.9,p:28, c:"large"},
-{t:"WST", n:"West Pharmaceutical",  l:"L2",s:"Healthcare",       str:30,d5:10.5,d10:10.8,y:0.4,p:13, c:"large"},
-{t:"ZTS", n:"Zoetis",               l:"L2",s:"Healthcare",       str:12,d5:22.5,d10:21.5,y:1.1,p:28, c:"mega"},
-{t:"WING",n:"Wingstop",             l:"L2",s:"Consumer Discret.",str:10,d5:25.5,d10:24.2,y:0.8,p:60, c:"mid"},
-{t:"EOG", n:"EOG Resources",        l:"L2",s:"Energy",           str:10,d5:18.5,d10:15.2,y:3.2,p:28, c:"mega"},
-{t:"HSY", n:"Hershey",              l:"L2",s:"Consumer Staples", str:14,d5:8.5, d10:8.8, y:3.2,p:55, c:"large"},
-{t:"GGG", n:"Graco",                l:"L2",s:"Industrials",      str:25,d5:9.2, d10:11.5,y:1.2,p:35, c:"large"},
-{t:"WSO", n:"Watsco",               l:"L2",s:"Industrials",      str:12,d5:10.2,d10:9.5, y:3.0,p:75, c:"large"},
-{t:"MKTX",n:"MarketAxess",          l:"L2",s:"Financials",       str:18,d5:10.5,d10:18.5,y:1.5,p:50, c:"mid"},
-
-// L3 — 하이그로스 (DGR 5Y ≥ 12%, 성장 최우선)
-{t:"AAPL",n:"Apple",                l:"L3",s:"Technology",       str:12,d5:5.0, d10:8.5, y:0.5,p:15, c:"mega"},
-{t:"AVGO",n:"Broadcom",             l:"L3",s:"Technology",       str:13,d5:21.5,d10:22.8,y:1.2,p:48, c:"mega"},
-{t:"COST",n:"Costco",               l:"L3",s:"Consumer Staples", str:21,d5:13.8,d10:13.5,y:0.5,p:28, c:"mega"},
-{t:"DHI", n:"D.R. Horton",          l:"L3",s:"Consumer Discret.",str:11,d5:22.5,d10:18.5,y:1.0,p:10, c:"large"},
-{t:"MA",  n:"Mastercard",           l:"L3",s:"Financials",       str:13,d5:16.5,d10:17.8,y:0.6,p:20, c:"mega"},
-{t:"NKE", n:"Nike",                 l:"L3",s:"Consumer Discret.",str:22,d5:11.5,d10:11.8,y:2.2,p:48, c:"mega"},
-{t:"TXN", n:"Texas Instruments",    l:"L3",s:"Technology",       str:21,d5:9.8, d10:14.5,y:3.2,p:62, c:"mega"},
-{t:"V",   n:"Visa",                 l:"L3",s:"Financials",       str:16,d5:16.5,d10:18.2,y:0.8,p:22, c:"mega"},
-{t:"ALLE",n:"Allegion",             l:"L3",s:"Industrials",      str:12,d5:13.5,d10:13.2,y:1.4,p:30, c:"mid"},
-{t:"RACE",n:"Ferrari",              l:"L3",s:"Consumer Discret.",str:10,d5:24.5,d10:22.5,y:0.8,p:20, c:"mega"},
-{t:"DKS", n:"Dick's Sporting Goods",l:"L3",s:"Consumer Discret.",str:10,d5:38.5,d10:28.5,y:2.2,p:22, c:"large"},
-{t:"LECO",n:"Lincoln Electric",     l:"L3",s:"Industrials",      str:28,d5:12.5,d10:12.2,y:1.4,p:30, c:"large"},
-{t:"NVDA",n:"Nvidia",               l:"L3",s:"Technology",       str:12,d5:8.5, d10:12.5,y:0.0,p:2,  c:"mega"},
-
-// L4 — 고배당 인컴 (수익률 3.5%+, 안정적 현금흐름 중심)
-// ── 블루칩 고배당
-{t:"MO",  n:"Altria Group",         l:"L4",s:"Consumer Staples", str:14,d5:4.2, d10:5.5, y:7.5,p:75, c:"mega", sub:"블루칩"},
-{t:"PM",  n:"Philip Morris",        l:"L4",s:"Consumer Staples", str:16,d5:3.8, d10:4.5, y:5.2,p:88, c:"mega", sub:"블루칩"},
-{t:"T",   n:"AT&T",                 l:"L4",s:"Communication",    str:0, d5:0.0, d10:0.0, y:4.8,p:55, c:"mega", sub:"블루칩"},
-{t:"VZ",  n:"Verizon",              l:"L4",s:"Communication",    str:18,d5:2.0, d10:2.5, y:6.5,p:55, c:"mega", sub:"블루칩"},
-{t:"IBM", n:"IBM",                  l:"L4",s:"Technology",       str:29,d5:0.8, d10:3.5, y:3.5,p:65, c:"mega", sub:"블루칩"},
-{t:"BMY", n:"Bristol-Myers Squibb", l:"L4",s:"Healthcare",       str:16,d5:3.5, d10:4.8, y:5.2,p:70, c:"mega", sub:"블루칩"},
-{t:"PFE", n:"Pfizer",               l:"L4",s:"Healthcare",       str:14,d5:2.8, d10:4.5, y:6.8,p:65, c:"mega", sub:"블루칩"},
-{t:"GILD",n:"Gilead Sciences",      l:"L4",s:"Healthcare",       str:10,d5:4.5, d10:5.2, y:3.8,p:48, c:"mega", sub:"블루칩"},
-{t:"KHC", n:"Kraft Heinz",          l:"L4",s:"Consumer Staples", str:0, d5:0.0, d10:0.0, y:4.8,p:62, c:"large",sub:"블루칩"},
-{t:"WBA", n:"Walgreens Boots",      l:"L4",s:"Consumer Staples", str:0, d5:0.0, d10:0.0, y:6.2,p:85, c:"large",sub:"블루칩"},
-{t:"PRU", n:"Prudential Financial", l:"L4",s:"Financials",       str:14,d5:5.2, d10:6.8, y:4.8,p:45, c:"mega", sub:"블루칩"},
-{t:"LYB", n:"LyondellBasell",       l:"L4",s:"Materials",        str:12,d5:4.5, d10:5.0, y:6.5,p:60, c:"large",sub:"블루칩"},
-{t:"OXY", n:"Occidental Petroleum", l:"L4",s:"Energy",           str:0, d5:0.0, d10:0.0, y:4.5,p:35, c:"large",sub:"블루칩"},
-// ── REIT
-{t:"VICI",n:"VICI Properties",      l:"L4",s:"Real Estate",      str:7, d5:7.0, d10:0.0, y:6.2,p:75, c:"large",sub:"REIT"},
-{t:"AMT", n:"American Tower",       l:"L4",s:"Real Estate",      str:14,d5:5.2, d10:12.5,y:3.9,p:80, c:"mega", sub:"REIT"},
-{t:"PLD", n:"Prologis",             l:"L4",s:"Real Estate",      str:11,d5:8.5, d10:10.2,y:3.1,p:65, c:"mega", sub:"REIT"},
-{t:"DLR", n:"Digital Realty",       l:"L4",s:"Real Estate",      str:14,d5:5.5, d10:6.8, y:3.1,p:70, c:"mega", sub:"REIT"},
-{t:"STAG",n:"STAG Industrial",      l:"L4",s:"Real Estate",      str:12,d5:1.5, d10:2.2, y:4.0,p:72, c:"large",sub:"REIT"},
-{t:"WPC", n:"W. P. Carey",          l:"L4",s:"Real Estate",      str:0, d5:0.0, d10:0.0, y:6.2,p:75, c:"large",sub:"REIT"},
-{t:"GLPI",n:"Gaming & Leisure Prop",l:"L4",s:"Real Estate",      str:10,d5:4.5, d10:5.0, y:6.0,p:78, c:"large",sub:"REIT"},
-{t:"EXR", n:"Extra Space Storage",  l:"L4",s:"Real Estate",      str:13,d5:8.5, d10:13.5,y:4.8,p:72, c:"large",sub:"REIT"},
-{t:"MAA", n:"Mid-America Apartment",l:"L4",s:"Real Estate",      str:13,d5:5.8, d10:7.5, y:4.2,p:70, c:"large",sub:"REIT"},
-{t:"EPR", n:"EPR Properties",       l:"L4",s:"Real Estate",      str:4, d5:3.5, d10:0.0, y:6.1,p:78, c:"mid",  sub:"REIT"},
-// ── MLP/에너지 인프라
-{t:"EPD", n:"Enterprise Products",  l:"L4",s:"Energy",           str:25,d5:3.5, d10:4.8, y:6.8,p:55, c:"mega", sub:"MLP"},
-{t:"ET",  n:"Energy Transfer",      l:"L4",s:"Energy",           str:4, d5:5.2, d10:0.0, y:8.2,p:60, c:"mega", sub:"MLP"},
-{t:"ENB", n:"Enbridge",             l:"L4",s:"Energy",           str:29,d5:4.8, d10:6.5, y:7.2,p:65, c:"mega", sub:"MLP"},
-{t:"KMI", n:"Kinder Morgan",        l:"L4",s:"Energy",           str:7, d5:9.5, d10:0.0, y:5.5,p:62, c:"large",sub:"MLP"},
-{t:"WMB", n:"Williams Companies",   l:"L4",s:"Energy",           str:8, d5:5.2, d10:0.0, y:4.8,p:65, c:"large",sub:"MLP"},
-// ── BDC
-{t:"ARCC",n:"Ares Capital",         l:"L4",s:"Financials",       str:12,d5:2.5, d10:2.8, y:9.5,p:90, c:"large",sub:"BDC"},
-{t:"MAIN",n:"Main Street Capital",  l:"L4",s:"Financials",       str:14,d5:4.5, d10:5.5, y:7.6,p:82, c:"mid",  sub:"BDC"},
-{t:"OBDC",n:"Blue Owl Capital BDC", l:"L4",s:"Financials",       str:4, d5:3.2, d10:0.0, y:10.5,p:90,c:"large",sub:"BDC"},
-// ── 유틸리티
-{t:"DUK", n:"Duke Energy",          l:"L4",s:"Utilities",        str:18,d5:2.5, d10:3.2, y:4.2,p:70, c:"mega", sub:"유틸리티"},
-{t:"SO",  n:"Southern Company",     l:"L4",s:"Utilities",        str:23,d5:3.2, d10:3.8, y:4.1,p:72, c:"mega", sub:"유틸리티"},
-{t:"NEE", n:"NextEra Energy",       l:"L4",s:"Utilities",        str:29,d5:10.5,d10:11.2,y:3.5,p:60, c:"mega", sub:"유틸리티"},
-{t:"AEP", n:"American Elec. Power", l:"L4",s:"Utilities",        str:14,d5:5.8, d10:6.2, y:4.2,p:68, c:"large",sub:"유틸리티"},
-{t:"D",   n:"Dominion Energy",      l:"L4",s:"Utilities",        str:0, d5:0.0, d10:0.0, y:4.8,p:80, c:"large",sub:"유틸리티"},
-{t:"EXC", n:"Exelon",               l:"L4",s:"Utilities",        str:3, d5:4.5, d10:0.0, y:4.0,p:65, c:"large",sub:"유틸리티"},
-].filter((s,i,a) => a.findIndex(x => x.t === s.t) === i); // 중복 티커 제거 (첫 번째 항목 유지)
+{t:"EXC", n:"Exelon",               l:"L4",s:"Utilities",        str:3, d5:4.5, d10:0.0, y:4.0,p:65, c:"large",sub:"유틸리티",yAvg:3.5, yHigh:4.5, yLow:2.8}
+].filter((s,i,a) => a.findIndex(x => x.t === s.t) === i); // 중복 티커 제거 (첫 번째 항목 유지) // 중복 티커 제거 (첫 번째 항목 유지)
 
 // ═══════════════════════════════════════════════
 // 벤치마크 데이터
@@ -1543,7 +1423,13 @@ async function loadAllQuotes() {
 
   const uniTickers = UNI.map(s => s.t);
   const bmTickers  = BENCHMARKS.flatMap(g => g.items.map(b => b.t));
-  const tickers    = [...new Set([...uniTickers, ...bmTickers])];
+  const allTickers = [...new Set([...uniTickers, ...bmTickers])];
+
+  // 관심종목 먼저 조회 (우선순위)
+  const watchTickers = [...watchlist].filter(t => allTickers.includes(t));
+  const restTickers  = allTickers.filter(t => !watchlist.has(t));
+  const tickers      = [...watchTickers, ...restTickers];
+
   const BATCH = 50;
   let loaded = 0;
 
@@ -1563,6 +1449,11 @@ async function loadAllQuotes() {
           loaded++;
         }
       });
+      // 관심종목 배치 완료 시 즉시 화면 업데이트
+      if (i === 0 && watchTickers.length > 0) {
+        render();
+        if (currentTab === 'watchlist') renderWatchlist();
+      }
     } catch(e) {
       st.innerHTML = `<span style="color:#cf4e25">오류: ${e.message}</span>`;
     }
