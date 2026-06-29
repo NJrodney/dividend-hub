@@ -1480,8 +1480,9 @@ async function loadAllQuotes() {
   }
 
   const uniTickers = UNI.map(s => s.t);
+  const etfTickers = ETF_UNI.map(s => s.t);
   const bmTickers  = BENCHMARKS.flatMap(g => g.items.map(b => b.t));
-  const allTickers = [...new Set([...uniTickers, ...bmTickers])];
+  const allTickers = [...new Set([...uniTickers, ...etfTickers, ...bmTickers])];
 
   // 관심종목 먼저 조회 (우선순위)
   const watchTickers = [...watchlist].filter(t => allTickers.includes(t));
