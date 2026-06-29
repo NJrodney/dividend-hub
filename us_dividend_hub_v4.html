@@ -1796,7 +1796,7 @@ function render(){
 // DETAIL PANEL
 // ═══════════════════════════════════════════════
 function showDetail(ticker){
-  const s=UNI.find(x=>x.t===ticker);
+  const s = UNI.find(x=>x.t===ticker) || ETF_UNI.find(x=>x.t===ticker);
   if(!s)return;
   const lcolor=lc(s.l);
   const pc=s.p<=40?'#1a7f37':s.p<=65?'#9a6700':'#cf4e25';
