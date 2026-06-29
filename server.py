@@ -68,12 +68,22 @@ def fetch_quote(symbol):
             price_cagr_1y = None
 
         try:
+            import pandas as pd
             hist5y = t.history(period='5y', auto_adjust=True)
             hist5y_clean = hist5y['Close'].dropna()
-            price_5y_ago  = round(float(hist5y_clean.iloc[0]), 2) if not hist5y_clean.empty else None
-            # CAGR 공식: (현재가/5년전가격)^(1/5) - 1
-            price_cagr_5y = round(((price / price_5y_ago) ** (1/5) - 1) * 100, 2) \
-                            if price and price_5y_ago and price_5y_ago > 0 else None
+            # 실제 데이터가 4년(약 1000 거래일) 이상인지 확인
+            # 짧은 ETF는 CAGR 계산 왜곡 방지
+            if not hist5y_clean.empty and len(hist5y_clean) >= 1000:
+                price_5y_ago  = round(float(hist5y_clean.iloc[0]), 2)
+                actual_years  = len(hist5y_clean) / 252  # 실제 연수
+                price_cagr_5y = round(((price / price_5y_ago) ** (1/actual_years) - 1) * 100, 2) \
+                                if price and price_5y_ago > 0 else None
+                # 비정상값 필터 (-50% ~ +100%)
+                if price_cagr_5y and (price_cagr_5y < -50 or price_cagr_5y > 100):
+                    price_cagr_5y = None
+            else:
+                price_5y_ago  = None
+                price_cagr_5y = None  # 데이터 부족 → null
         except:
             price_5y_ago  = None
             price_cagr_5y = None
