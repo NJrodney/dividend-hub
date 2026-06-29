@@ -9,7 +9,7 @@
   --bg:#f5f7fa; --bg2:#ffffff; --bg3:#f0f2f5; --bg4:#e8eaed;
   --border:#e1e4e8; --border2:#c9cdd4;
   --text:#1a1f2e; --text2:#57606a; --text3:#9198a1;
-  --l1:#1a7f37; --l2:#0969da; --l3:#cf4e25; --l4:#9a6700;
+  --l1:#1a7f37; --l2:#0969da; --l3:#cf4e25; --l4:#9a6700; --l0:#7c3aed;
   --accent:#0969da; --gold:#9a6700;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -358,6 +358,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
       <button class="filter-btn" onclick="setLayer('L2')" id="m-btn-L2" style="justify-content:center"><span class="layer-dot" style="background:var(--l2)"></span>L2</button>
       <button class="filter-btn" onclick="setLayer('L3')" id="m-btn-L3" style="justify-content:center"><span class="layer-dot" style="background:var(--l3)"></span>L3</button>
       <button class="filter-btn" onclick="setLayer('L4')" id="m-btn-L4" style="justify-content:center"><span class="layer-dot" style="background:var(--l4)"></span>L4</button>
+      <button class="filter-btn" onclick="setLayer('E0')" id="m-btn-E0" style="justify-content:center"><span class="layer-dot" style="background:#7c3aed"></span>ETF</button>
     </div>
 
     <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;margin-bottom:8px">정렬</div>
@@ -409,6 +410,10 @@ input[type=range]{width:100%;accent-color:var(--accent);margin-bottom:10px;}
   <button class="filter-btn" onclick="setLayer('L4')" id="btn-L4">
     <span class="fbtn-left"><span class="layer-dot" style="background:var(--l4)"></span>L4 고배당 인컴</span>
     <span style="display:flex;align-items:center;gap:4px"><span class="cnt" id="cnt-L4">0</span><button class="info-btn" onclick="openModal('L4');event.stopPropagation()">ℹ</button></span>
+  </button>
+  <button class="filter-btn" onclick="setLayer('E0')" id="btn-E0">
+    <span class="fbtn-left"><span class="layer-dot" style="background:#7c3aed"></span>E0 ETF/CEF</span>
+    <span style="display:flex;align-items:center;gap:4px"><span class="cnt" id="cnt-E0">0</span></span>
   </button>
 
   <div class="sb-title">섹터</div>
@@ -726,9 +731,62 @@ const UNI = [
 {t:"EXC", n:"Exelon",               l:"L4",s:"Utilities",        str:3, d5:4.5, d10:0.0, y:4.0,p:65, c:"large",sub:"유틸리티",yAvg:3.5, yHigh:4.5, yLow:2.8}
 ].filter((s,i,a) => a.findIndex(x => x.t === s.t) === i); // 중복 티커 제거 (첫 번째 항목 유지) // 중복 티커 제거 (첫 번째 항목 유지)
 
-// ═══════════════════════════════════════════════
-// 벤치마크 데이터
-// ═══════════════════════════════════════════════
+// ── ETF 유니버스 (E0 레이어) ──────────────────────────────
+// 분배율(y)은 실시간 조회로 업데이트됨. d5=분배금성장률 5Y, er=운용보수
+// 2026년 6월 기준 하드코딩, 연 1~2회 갱신 권장
+const ETF_UNI = [
+// ── 시장 지수
+{t:"SPY", n:"SPDR S&P 500 ETF",                l:"E0",s:"ETF",cat:"시장지수",  str:0,d5:9.2, d10:8.5, y:1.2,p:0,c:"mega", er:0.0945,inception:1993, desc:"미국 대형주 500개 추종. 배당 투자 성과 비교의 절대 기준선"},
+{t:"QQQ", n:"Invesco Nasdaq 100 ETF",           l:"E0",s:"ETF",cat:"시장지수",  str:0,d5:9.5, d10:9.8, y:0.6,p:0,c:"mega", er:0.20, inception:1999, desc:"나스닥 100 기술주 중심. 배당 낮지만 주가 상승 비교용"},
+{t:"VTI", n:"Vanguard Total Stock Market ETF",  l:"E0",s:"ETF",cat:"시장지수",  str:0,d5:8.8, d10:8.2, y:1.3,p:0,c:"mega", er:0.03, inception:2001, desc:"미국 전체 주식시장 추종. 소형주 포함한 가장 넓은 분산"},
+{t:"VT",  n:"Vanguard Total World Stock ETF",   l:"E0",s:"ETF",cat:"시장지수",  str:0,d5:7.5, d10:7.0, y:1.8,p:0,c:"mega", er:0.07, inception:2008, desc:"전세계 주식시장 추종. 미국+신흥국+선진국 약 9,500개 종목"},
+// ── 배당성장
+{t:"VIG",  n:"Vanguard Dividend Appreciation ETF",     l:"E0",s:"ETF",cat:"배당성장", str:0,d5:9.5, d10:9.2, y:1.8,p:0,c:"mega", er:0.06, inception:2006, desc:"10년+ 연속 증배 기업 338개. 배당성장 ETF의 표준 벤치마크"},
+{t:"DGRO", n:"iShares Core Dividend Growth ETF",       l:"E0",s:"ETF",cat:"배당성장", str:0,d5:9.8, d10:9.5, y:2.3,p:0,c:"mega", er:0.08, inception:2014, desc:"5년+ 증배 + Payout 75% 이하. 성장과 인컴의 균형"},
+{t:"SCHD", n:"Schwab US Dividend Equity ETF",          l:"E0",s:"ETF",cat:"배당성장", str:0,d5:11.2,d10:10.5,y:3.3,p:0,c:"mega", er:0.06, inception:2011, desc:"10년+ 증배 + ROE/FCF Quality 필터 104개. 배당성장+Quality 최강 조합"},
+{t:"NOBL", n:"ProShares S&P 500 Dividend Aristocrats", l:"E0",s:"ETF",cat:"배당성장", str:0,d5:7.2, d10:7.8, y:2.1,p:0,c:"large",er:0.35, inception:2013, desc:"25년+ 연속 증배 S&P500 기업만. 배당귀족 순수 추종 ETF"},
+{t:"SDY",  n:"SPDR S&P Dividend ETF",                  l:"E0",s:"ETF",cat:"배당성장", str:0,d5:6.5, d10:6.2, y:2.8,p:0,c:"large",er:0.35, inception:2005, desc:"20년+ 연속 증배 기업 추종. 고배당+장기 증배 결합"},
+{t:"DGRW", n:"WisdomTree US Quality Dividend Growth",  l:"E0",s:"ETF",cat:"배당성장", str:0,d5:10.5,d10:10.2,y:1.5,p:0,c:"large",er:0.28, inception:2013, desc:"이익 성장 + ROE 기반 Quality 배당성장. 월배당 지급"},
+{t:"FDVV", n:"Fidelity High Dividend ETF",             l:"E0",s:"ETF",cat:"배당성장", str:0,d5:10.8,d10:10.5,y:2.8,p:0,c:"large",er:0.15, inception:2016, desc:"고배당+성장 결합. Fidelity의 저비용 배당 ETF"},
+// ── 고배당
+{t:"VYM",  n:"Vanguard High Dividend Yield ETF",       l:"E0",s:"ETF",cat:"고배당",   str:0,d5:6.5, d10:6.8, y:2.9,p:0,c:"mega", er:0.06, inception:2006, desc:"시장 평균 이상 배당수익률 기업 550개+. 순수 고배당 바스켓"},
+{t:"HDV",  n:"iShares Core High Dividend ETF",         l:"E0",s:"ETF",cat:"고배당",   str:0,d5:5.8, d10:5.5, y:3.5,p:0,c:"large",er:0.08, inception:2011, desc:"재무건전성 스크린 후 고배당 75개. 에너지·헬스케어 비중 높음"},
+{t:"DVY",  n:"iShares Select Dividend ETF",            l:"E0",s:"ETF",cat:"고배당",   str:0,d5:4.5, d10:4.8, y:4.2,p:0,c:"large",er:0.38, inception:2003, desc:"5년 배당 이력 + Payout 스크린. 유틸리티·금융 비중 높음"},
+{t:"SPYD", n:"SPDR Portfolio S&P 500 High Dividend",   l:"E0",s:"ETF",cat:"고배당",   str:0,d5:3.8, d10:3.5, y:4.5,p:0,c:"large",er:0.07, inception:2015, desc:"S&P500 고배당 상위 80개. 저비용 고배당 ETF"},
+{t:"RDVY", n:"First Trust Rising Dividend Achievers",  l:"E0",s:"ETF",cat:"고배당",   str:0,d5:12.5,d10:11.8,y:1.8,p:0,c:"large",er:0.49, inception:2014, desc:"배당 증가 + 재무 개선 기업. 배당성장+고배당 혼합"},
+{t:"FDL",  n:"First Trust Morningstar Div Leaders",    l:"E0",s:"ETF",cat:"고배당",   str:0,d5:5.2, d10:4.8, y:4.0,p:0,c:"large",er:0.45, inception:2006, desc:"Morningstar 배당 지속성 스크린. 안정적 고배당 기업"},
+// ── 우선주
+{t:"PFFD", n:"Global X U.S. Preferred ETF",            l:"E0",s:"ETF",cat:"우선주",   str:0,d5:2.5, d10:0.0, y:6.8,p:0,c:"mid",  er:0.23, inception:2017, desc:"미국 우선주 광범위 추종. 월배당, 금융주 비중 높음"},
+{t:"PFF",  n:"iShares Preferred&Income Securities",    l:"E0",s:"ETF",cat:"우선주",   str:0,d5:2.2, d10:2.0, y:6.5,p:0,c:"large",er:0.46, inception:2007, desc:"미국 최대 우선주 ETF. 금융·유틸리티 우선주 중심"},
+{t:"PGX",  n:"Invesco Preferred ETF",                  l:"E0",s:"ETF",cat:"우선주",   str:0,d5:2.0, d10:1.8, y:6.2,p:0,c:"mid",  er:0.52, inception:2008, desc:"투자등급 우선주 중심. BBB- 이상 우량 우선주"},
+{t:"PFXF", n:"VanEck Preferred Securities ex-Fin",     l:"E0",s:"ETF",cat:"우선주",   str:0,d5:2.8, d10:2.5, y:6.5,p:0,c:"mid",  er:0.41, inception:2012, desc:"금융주 제외 우선주. 유틸리티·통신·산업 우선주 중심"},
+// ── 커버드콜/고인컴
+{t:"JEPI", n:"JPMorgan Equity Premium Income ETF",     l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:9.4,p:0,c:"mega", er:0.35, inception:2020, desc:"S&P500 저변동주 + 커버드콜. 월배당 9%+, 하락 방어 우수"},
+{t:"JEPQ", n:"JPMorgan Nasdaq Equity Premium Income",  l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:10.2,p:0,c:"mega", er:0.35, inception:2022, desc:"나스닥100 + 커버드콜. JEPI보다 공격적, 수익률 10%+"},
+{t:"XYLD", n:"Global X S&P 500 Covered Call ETF",      l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:10.5,p:0,c:"large",er:0.60, inception:2013, desc:"S&P500 ATM 커버드콜. 월배당, 상승 참여 제한"},
+{t:"QYLD", n:"Global X Nasdaq 100 Covered Call ETF",   l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:11.8,p:0,c:"large",er:0.60, inception:2013, desc:"나스닥100 ATM 커버드콜. 월배당 12%+, NAV 하락 주의"},
+{t:"RYLD", n:"Global X Russell 2000 Covered Call ETF", l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:12.5,p:0,c:"mid",  er:0.60, inception:2019, desc:"러셀2000 소형주 커버드콜. 고수익률, 변동성 높음"},
+{t:"DIVO", n:"Amplify CWP Enhanced Dividend Income",   l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:5.5, d10:0.0, y:5.2,p:0,c:"mid",  er:0.55, inception:2016, desc:"우량 배당주 + 선별적 커버드콜. 성장+인컴 균형"},
+{t:"NUSI", n:"Nationwide Nasdaq-100 Risk-Managed",     l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:7.5,p:0,c:"mid",  er:0.68, inception:2020, desc:"나스닥100 + 칼라 전략. 하방 보호 강화"},
+{t:"QQQI", n:"NEOS Nasdaq-100 High Income ETF",        l:"E0",s:"ETF",cat:"커버드콜", str:0,d5:0.0, d10:0.0, y:14.1,p:0,c:"mid",  er:0.68, inception:2023, desc:"나스닥100 + 세금효율적 옵션전략. 분배금 대부분 ROC 세금 이연"},
+// ── MLP/에너지인프라
+{t:"AMLP", n:"Alerian MLP ETF",                        l:"E0",s:"ETF",cat:"MLP",      str:0,d5:8.5, d10:5.2, y:7.8,p:0,c:"large",er:0.87, inception:2010, desc:"미국 에너지 파이프라인 MLP 추종. K-1 세금서류 없이 MLP 투자"},
+// ── 리츠/부동산
+{t:"VNQ",  n:"Vanguard Real Estate ETF",               l:"E0",s:"ETF",cat:"리츠",     str:0,d5:3.5, d10:4.2, y:4.0,p:0,c:"large",er:0.13, inception:2004, desc:"미국 리츠 160개+ 광범위 추종. 가장 저비용 리츠 ETF"},
+{t:"XLRE", n:"Real Estate Select Sector SPDR",         l:"E0",s:"ETF",cat:"리츠",     str:0,d5:3.8, d10:4.5, y:3.5,p:0,c:"large",er:0.09, inception:2015, desc:"S&P500 내 리츠만 추종. 데이터센터·통신타워 비중 높음"},
+{t:"SCHH", n:"Schwab US REIT ETF",                     l:"E0",s:"ETF",cat:"리츠",     str:0,d5:3.2, d10:3.8, y:3.8,p:0,c:"large",er:0.07, inception:2011, desc:"미국 리츠 저비용 추종. Schwab 최저비용 리츠 ETF"},
+{t:"KREF", n:"KKR Real Estate Finance Trust",          l:"E0",s:"ETF",cat:"리츠",     str:0,d5:0.0, d10:0.0, y:8.5,p:0,c:"mid",  er:0.0,  inception:2017, desc:"KKR 운용 상업용 부동산 모기지 리츠. 고수익 부동산 신용투자"},
+// ── CEF
+{t:"PDI",  n:"PIMCO Dynamic Income Fund",              l:"E0",s:"ETF",cat:"CEF",      str:0,d5:3.5, d10:4.2, y:13.5,p:0,c:"mid",  er:2.16, inception:2012, desc:"PIMCO 운용 채권 CEF. 모기지·회사채·신흥국채 혼합, 레버리지"},
+{t:"UTF",  n:"Cohen&Steers Infrastructure Fund",       l:"E0",s:"ETF",cat:"CEF",      str:0,d5:4.2, d10:4.8, y:8.2,p:0,c:"mid",  er:1.95, inception:2004, desc:"글로벌 인프라 CEF. 유틸리티·통신·에너지 인프라 + 레버리지"},
+{t:"GOF",  n:"Guggenheim Strategic Opportunities",     l:"E0",s:"ETF",cat:"CEF",      str:0,d5:5.2, d10:5.8, y:14.2,p:0,c:"mid",  er:1.72, inception:2007, desc:"멀티에셋 CEF. 채권+주식+대안투자 혼합, 고수익률"},
+// ── YieldMax
+{t:"NVDY", n:"YieldMax NVDA Option Income ETF",        l:"E0",s:"ETF",cat:"YieldMax", str:0,d5:0.0, d10:0.0, y:41.6,p:0,c:"mid",  er:0.99, inception:2023, desc:"NVDA 합성 커버드콜. 월배당 40%+, NAV 하락 위험 매우 높음"},
+{t:"TSLY", n:"YieldMax TSLA Option Income ETF",        l:"E0",s:"ETF",cat:"YieldMax", str:0,d5:0.0, d10:0.0, y:51.7,p:0,c:"mid",  er:0.99, inception:2022, desc:"TSLA 합성 커버드콜. 월배당 50%+, TSLA 변동성 매우 높음"},
+{t:"MSFO", n:"YieldMax MSFT Option Income ETF",        l:"E0",s:"ETF",cat:"YieldMax", str:0,d5:0.0, d10:0.0, y:18.5,p:0,c:"mid",  er:0.99, inception:2023, desc:"MSFT 합성 커버드콜. 상대적으로 안정적인 YieldMax"},
+{t:"AMZY", n:"YieldMax AMZN Option Income ETF",        l:"E0",s:"ETF",cat:"YieldMax", str:0,d5:0.0, d10:0.0, y:22.5,p:0,c:"mid",  er:0.99, inception:2023, desc:"AMZN 합성 커버드콜. 월배당 22%+"},
+{t:"CONY", n:"YieldMax COIN Option Income ETF",        l:"E0",s:"ETF",cat:"YieldMax", str:0,d5:0.0, d10:0.0, y:65.0,p:0,c:"mid",  er:0.99, inception:2023, desc:"COIN 합성 커버드콜. 월배당 65%+, 암호화폐 변동성 연동"},
+];
 const BENCHMARKS = [
   {
     group: '📈 시장 지수',
@@ -1090,7 +1148,7 @@ const LAYER_META = {
 // ═══════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════
-let layerF='ALL', sectorF='ALL', capF='all';
+let layerF='ALL', sectorF='ALL', capF='all', catF='ALL';
 let dgrMin=0, yieldMin=0, streakMin=0;
 let sortKey='yield', sortDir=-1;
 let sortKey2=null, sortDir2=-1;
@@ -1542,7 +1600,7 @@ function initSectors(){
 // FILTER / SORT HELPERS
 // ═══════════════════════════════════════════════
 function dgrColor(v){return v>=20?'#cf4e25':v>=12?'#0969da':v>=8?'#1a7f37':v>=5?'#9a6700':'#9198a1';}
-function lc(l){return{L1:'#1a7f37',L2:'#0969da',L3:'#cf4e25',L4:'#9a6700'}[l]||'#9198a1';}
+function lc(l){return{L1:'#1a7f37',L2:'#0969da',L3:'#cf4e25',L4:'#9a6700',E0:'#7c3aed'}[l]||'#9198a1';}
 
 // ═══════════════════════════════════════════════
 // 배당수익률 밸류에이션 (Dividend Yield Theory)
@@ -1612,10 +1670,14 @@ function yieldHistBar(s, liveYield) {
 }
 
 function getFiltered(){
-  return UNI.filter(s=>{
+  // UNI + ETF_UNI 합치기
+  const ALL_STOCKS = [...UNI, ...ETF_UNI];
+  return ALL_STOCKS.filter(s=>{
     if(layerF!=='ALL'&&s.l!==layerF)return false;
     if(sectorF!=='ALL'&&s.s!==sectorF)return false;
     if(capF!=='all'&&s.c!==capF)return false;
+    // ETF 카테고리 필터
+    if(catF!=='ALL'&&s.cat!==catF)return false;
     if(s.d5<dgrMin)return false;
     if(s.y<yieldMin)return false;
     if(s.str<streakMin)return false;
@@ -1668,7 +1730,9 @@ function render(){
   ['L1','L2','L3','L4'].forEach(l=>{
     document.getElementById('cnt-'+l).textContent=UNI.filter(s=>s.l===l).length;
   });
-  document.getElementById('cnt-ALL').textContent=UNI.length;
+  const e0btn = document.getElementById('cnt-E0');
+  if(e0btn) e0btn.textContent = ETF_UNI.length;
+  document.getElementById('cnt-ALL').textContent=UNI.length + ETF_UNI.length;
 
   const list=document.getElementById('stock-list');
   if(!f.length){list.innerHTML='<div class="empty">조건에 맞는 종목이 없습니다</div>';return;}
@@ -1715,7 +1779,11 @@ function render(){
       <div class="tcell">${yLabel}</div>
       <div class="tcell dim">${s.p}%</div>
       <div><span class="sector-tag">${s.s}</span></div>
-      <div class="tcell" style="color:${s.str>=50?'#9a6700':s.str>=25?'#0969da':'#9198a1'}">${s.str>0?s.str+'년':'—'}</div>
+      <div class="tcell" style="color:${s.str>=50?'#9a6700':s.str>=25?'#0969da':'#9198a1'}">
+        ${s.l==='E0'
+          ? `<span style="font-size:10px;color:#7c3aed;background:#7c3aed22;padding:1px 5px;border-radius:3px">${s.cat||'ETF'}</span>`
+          : (s.str>0?s.str+'년':'—')}
+      </div>
       <div>${valBadge(s,liveY)}</div>
       <div>${t2xLabel}</div>
       ${priceCell}
@@ -1765,7 +1833,7 @@ function showDetail(ticker){
     <div class="d-ticker">${s.t}</div>
     <div class="d-name">${s.n}</div>
     <div style="font-size:11px;color:var(--text3);margin-bottom:${s.sub?'6px':'10px'}">${s.s}</div>
-    ${BIZ[s.t] ? `<div style="font-size:13px;color:var(--text2);background:var(--bg3);padding:10px 12px;border-radius:8px;line-height:1.7;margin-bottom:4px">${BIZ[s.t]}</div>` : ''}
+    ${(BIZ[s.t] || s.desc) ? `<div style="font-size:13px;color:var(--text2);background:var(--bg3);padding:10px 12px;border-radius:8px;line-height:1.7;margin-bottom:4px">${BIZ[s.t] || s.desc}</div>` : ''}
     ${s.sub?`<div style="font-size:12px;color:var(--text3);background:var(--bg3);padding:6px 10px;border-radius:6px;margin-bottom:12px">${subDesc[s.sub]||''}</div>`:''}
 
     <div class="d-sec-title">실시간 시세 (Yahoo Finance)</div>
@@ -2112,7 +2180,7 @@ function setSortSecondary(key){
 function setSort(key){ setSortPrimary(key); }
 
 function resetAll(){
-  layerF='ALL';sectorF='ALL';capF='all';
+  layerF='ALL';sectorF='ALL';capF='all';catF='ALL';
   dgrMin=0;yieldMin=0;streakMin=0;
   sortKey='yield';sortDir=-1;sortKey2=null;sortDir2=-1;
   document.getElementById('sl-dgr').value=0;
