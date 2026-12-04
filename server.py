@@ -116,10 +116,10 @@ def fetch_quote(symbol):
                     now = pd.Timestamp.now(tz='UTC')
                     # 최근 1년 배당 합산
                     div_1y_recent = div_hist[div_hist.index >= now - pd.DateOffset(years=1)]
-                    # 5년 전 ~ 4년 전 배당 합산
+                    # 5년 전 1년치 배당 합산 (최근 1년치와 같은 1년 구간이어야 비교가 됨)
                     div_1y_5yago  = div_hist[
                         (div_hist.index >= now - pd.DateOffset(years=6)) &
-                        (div_hist.index <  now - pd.DateOffset(years=4))
+                        (div_hist.index <  now - pd.DateOffset(years=5))
                     ]
                     recent_sum = float(div_1y_recent.sum()) if not div_1y_recent.empty else None
                     old_sum    = float(div_1y_5yago.sum())  if not div_1y_5yago.empty  else None
@@ -235,8 +235,9 @@ def quotes():
 @app.route('/kr/quote/<code>')
 def kr_quote(code):
     """한국 주식 단일 조회: GET /kr/quote/005930"""
-    data = fetch_kr_quote_naver(code.zfill(6))
-    return jsonify(data)
+    code = code.strip().zfill(6)
+    data = fetch_kr_quotes([code])
+    return jsonify(data.get(code) or {'symbol': code, 'krCode': code, 'error': '조회 실패'})
 
 
 @app.route('/kr/quotes', methods=['POST'])
@@ -244,23 +245,19 @@ def kr_quotes():
     """
     한국 주식 배치 조회: POST /kr/quotes
     Body: {"codes": ["005930", "033780", ...]}
-    네이버 금융 크롤링 사용
+    현재가/등락은 네이버 금융 실시간 API 한 번으로 전부 받아옴
     """
     body = request.get_json()
     if not body or 'codes' not in body:
         return jsonify({'error': 'codes 필드가 필요합니다'}), 400
 
     codes = [c.strip().zfill(6) for c in body['codes'] if c.strip()]
-    if len(codes) > 50:
-        return jsonify({'error': '한 번에 최대 50개까지 조회 가능합니다'}), 400
+    if len(codes) > 100:
+        return jsonify({'error': '한 번에 최대 100개까지 조회 가능합니다'}), 400
 
-    results = {}
-    for i, code in enumerate(codes):
-        data = fetch_kr_quote_naver(code)
-        results[code] = data
-        # 네이버 크롤링 속도 제한 (캐시 없는 경우만)
-        if not get_cached(f'KR:{code}') and i < len(codes) - 1:
-            time.sleep(0.5)
+    results = fetch_kr_quotes(codes)
+    for code in codes:
+        results.setdefault(code, {'symbol': code, 'krCode': code, 'error': '네이버에서 못 찾음'})
 
     return jsonify({
         'data':      results,
@@ -269,141 +266,212 @@ def kr_quotes():
     })
 
 
-def fetch_kr_quote_naver(code):
-    """
-    한국 주식/ETF 데이터 조회
-    - 현재가/등락률: 네이버 금융 크롤링
-    - 주가 CAGR 5Y, 배당 CAGR 5Y: yfinance (KS/KQ 형식)
-    """
-    cached = get_cached(f'KR:{code}')
-    if cached:
-        return cached
+# ── 네이버 금융 실시간 시세 ───────────────────────────────
+# 2026-12 확인: 옛 finance.naver.com/item/main.nhn 크롤링은 네이버 개편으로
+# stock.naver.com(Next.js)으로 리다이렉트되어 더 이상 가격을 못 긁습니다.
+# 아래 polling API 로 교체. 한 번에 100종목까지 묶어서 조회됩니다.
+NAVER_POLL_URL = 'https://polling.finance.naver.com/api/realtime/domestic/stock/'
+NAVER_HEADERS  = {
+    'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                   '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+    'Accept':     'application/json',
+    'Referer':    'https://m.stock.naver.com/',
+}
+NAVER_CHUNK = 100
 
+
+def _num(v):
+    """'192,000' 또는 '192000' 또는 숫자 → float, 못 읽으면 None"""
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).replace(',', '').strip()
+    if not s or s in ('-', 'null', 'N/A'):
+        return None
     try:
-        import requests
-        from bs4 import BeautifulSoup
+        return float(s)
+    except ValueError:
+        return None
 
-        url = f'https://finance.naver.com/item/main.nhn?code={code}'
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept-Language': 'ko-KR,ko;q=0.9',
-            'Referer': 'https://finance.naver.com',
-        }
-        r = requests.get(url, headers=headers, timeout=10)
-        r.raise_for_status()
-        r.encoding = 'euc-kr'
-        soup = BeautifulSoup(r.text, 'html.parser')
 
-        # 현재가
-        price_el = soup.select_one('.no_today .blind')
-        price = None
-        if price_el:
-            price_str = price_el.get_text(strip=True).replace(',', '')
-            try:
-                price = int(price_str)
-            except:
-                pass
+def fetch_kr_prices_naver(codes):
+    """
+    네이버 금융 실시간 API로 현재가/등락률을 한 번에 조회.
+    codes: ['005930', '069500', ...]  →  {'005930': {...}, ...}
+    상장폐지·오타 코드는 네이버가 조용히 빼고 주므로 결과에 안 들어옴.
+    """
+    import requests
+    out = {}
+    if not codes:
+        return out
 
-        # 전일 대비 / 등락률
-        change    = None
-        changePct = None
-        change_el = soup.select_one('.no_exday .blind')
-
-        # 상승/하락 판단
-        up_el   = soup.select_one('.no_exday .up')
-        down_el = soup.select_one('.no_exday .down')
-        sign = 1 if up_el else (-1 if down_el else 0)
-
-        if change_el:
-            try:
-                change = sign * float(change_el.get_text(strip=True).replace(',', ''))
-            except:
-                pass
-
-        # 등락률 직접 파싱
-        rate_els = soup.select('.no_exday .blind')
-        for el in rate_els:
-            txt = el.get_text(strip=True).replace('%', '').replace(',', '')
-            try:
-                val = float(txt)
-                if 0 < abs(val) < 30:
-                    changePct = sign * abs(val)
-                    break
-            except:
-                pass
-
-        # ── yfinance로 CAGR 데이터 추가 ──────────────────────
-        price_cagr_5y = None
-        div_cagr_5y   = None
-        live_yield    = None
-        dividend_rate = None
-
+    for i in range(0, len(codes), NAVER_CHUNK):
+        part = codes[i:i + NAVER_CHUNK]
         try:
-            import pandas as pd
-            # 코스피/코스닥 자동 판별
-            yf_symbol = f"{code}.KQ" if code[0] in ('2','3','4','5','6','7','8','9') else f"{code}.KS"
-            t = yf.Ticker(yf_symbol)
+            r = requests.get(NAVER_POLL_URL + ','.join(part),
+                             headers=NAVER_HEADERS, timeout=15)
+            r.raise_for_status()
+            datas = r.json().get('datas') or []
+        except Exception as e:
+            print(f"[KR] 네이버 시세 조회 실패 ({part[0]}~{part[-1]}): {e}")
+            continue
 
-            # 5년 주가 CAGR
-            hist5y = t.history(period='5y', auto_adjust=True)
-            hist5y_clean = hist5y['Close'].dropna()
-            if not hist5y_clean.empty and price:
-                price_5y_ago = float(hist5y_clean.iloc[0])
-                if price_5y_ago > 0:
-                    price_cagr_5y = round(((price / price_5y_ago) ** (1/5) - 1) * 100, 2)
+        for it in datas:
+            code = str(it.get('itemCode') or '').strip().zfill(6)
+            if not code:
+                continue
 
-            # 배당 CAGR 5Y
-            div_hist = t.dividends
-            if not div_hist.empty:
-                now = pd.Timestamp.now(tz='UTC')
-                div_recent = div_hist[div_hist.index >= now - pd.DateOffset(years=1)]
-                div_5yago  = div_hist[
-                    (div_hist.index >= now - pd.DateOffset(years=6)) &
-                    (div_hist.index <  now - pd.DateOffset(years=4))
-                ]
-                recent_sum = float(div_recent.sum()) if not div_recent.empty else None
-                old_sum    = float(div_5yago.sum())  if not div_5yago.empty  else None
-                if recent_sum and old_sum and old_sum > 0 and recent_sum > 0:
-                    div_cagr_5y = round(((recent_sum / old_sum) ** (1/5) - 1) * 100, 2)
-                    if div_cagr_5y < -30 or div_cagr_5y > 100:
-                        div_cagr_5y = None
-                # 배당수익률
-                if recent_sum and price:
-                    # ETF 분배금은 원화이므로 현재가로 나눔
-                    live_yield = round(recent_sum / price * 100, 2) if recent_sum < price else None
-                dividend_rate = round(recent_sum, 0) if recent_sum else None
-        except Exception as ye:
-            pass  # yfinance 실패해도 네이버 데이터는 반환
+            price = _num(it.get('closePriceRaw')) or _num(it.get('closePrice'))
+            chg   = _num(it.get('compareToPreviousClosePriceRaw'))
+            if chg is None:
+                chg = _num(it.get('compareToPreviousClosePrice'))
+            pct   = _num(it.get('fluctuationsRatioRaw'))
+            if pct is None:
+                pct = _num(it.get('fluctuationsRatio'))
+
+            # 부호 보정: 네이버 raw 값은 이미 부호가 붙어 있지만, 혹시
+            # 절댓값으로 올 경우에 대비해 등락 방향으로 한 번 더 맞춤
+            direction = ((it.get('compareToPreviousPrice') or {}).get('name') or '').upper()
+            sign = -1 if direction == 'FALLING' else (1 if direction == 'RISING' else 0)
+            if sign:
+                if chg is not None:
+                    chg = abs(chg) * sign
+                if pct is not None:
+                    pct = abs(pct) * sign
+
+            market = ((it.get('stockExchangeType') or {}).get('name') or '').upper() or None
+
+            out[code] = {
+                'price':        int(price) if price is not None else None,
+                'change':       chg,
+                'changePct':    pct,
+                'name':         it.get('stockName'),
+                'market':       market,
+                'volume':       _num(it.get('accumulatedTradingVolumeRaw')),
+                'mktCap':       _num(it.get('marketValueFullRaw')),
+                'marketStatus': it.get('marketStatus'),
+                'tradedAt':     it.get('localTradedAt'),
+            }
+
+    return out
+
+
+def enrich_kr_yf(code, market, price):
+    """yfinance로 주가 5년 CAGR·배당 5년 CAGR·배당수익률 보강 (실패해도 조용히 넘어감)"""
+    res = {'priceCagr5y': None, 'divCagr5y': None, 'liveYield': None, 'dividendRate': None}
+    try:
+        import pandas as pd
+        t = yf.Ticker(kr_to_yf(code, market))
+
+        # 주가 5년 CAGR — 실제 데이터 기간으로 연환산 (상장 짧은 ETF 왜곡 방지)
+        hist = t.history(period='5y', auto_adjust=True)['Close'].dropna()
+        if len(hist) and price:
+            p0    = float(hist.iloc[0])
+            years = len(hist) / 252
+            if p0 > 0 and years >= 1:
+                cagr = round(((price / p0) ** (1 / years) - 1) * 100, 2)
+                res['priceCagr5y'] = cagr if -50 <= cagr <= 100 else None
+
+        # 배당 5년 CAGR + 배당수익률
+        divs = t.dividends
+        if divs is not None and not divs.empty:
+            now    = pd.Timestamp.now(tz='UTC')
+            recent = divs[divs.index >= now - pd.DateOffset(years=1)]
+            # 5년 전 1년치. 최근 1년치와 같은 1년 구간이어야 비교가 됨
+            old    = divs[(divs.index >= now - pd.DateOffset(years=6)) &
+                          (divs.index <  now - pd.DateOffset(years=5))]
+            recent_sum = float(recent.sum()) if not recent.empty else None
+            old_sum    = float(old.sum())    if not old.empty    else None
+
+            if recent_sum and old_sum and old_sum > 0 and recent_sum > 0:
+                c = round(((recent_sum / old_sum) ** (1 / 5) - 1) * 100, 2)
+                res['divCagr5y'] = c if -30 <= c <= 100 else None
+
+            if recent_sum:
+                res['dividendRate'] = round(recent_sum, 0)
+                # ETF 분배금도 원화라 현재가로 나눔. 분배금이 주가보다 크면 데이터 오류
+                if price and recent_sum < price:
+                    res['liveYield'] = round(recent_sum / price * 100, 2)
+    except Exception as e:
+        print(f"[KR] yfinance 보강 실패 {code}: {e}")
+    return res
+
+
+def fetch_kr_quotes(codes):
+    """
+    한국 종목 배치 조회. 캐시에 있는 건 그대로, 없는 건
+    네이버 시세 1회 + 종목별 yfinance 보강으로 채운다.
+    """
+    results = {}
+    todo    = []
+
+    for code in codes:
+        cached = get_cached(f'KR:{code}')
+        if cached:
+            results[code] = cached
+        else:
+            todo.append(code)
+
+    if not todo:
+        return results
+
+    prices = fetch_kr_prices_naver(todo)
+
+    for code in todo:
+        base = prices.get(code)
+        if not base or base.get('price') is None:
+            continue
+
+        extra = enrich_kr_yf(code, base.get('market'), base['price'])
 
         result = {
             'symbol':       code,
             'krCode':       code,
-            'price':        price,
-            'change':       change,
-            'changePct':    changePct,
-            'priceCagr5y':  price_cagr_5y,
-            'divCagr5y':    div_cagr_5y,
-            'liveYield':    live_yield,
-            'dividendRate': dividend_rate,
+            'name':         base.get('name'),
+            'market':       base.get('market'),
+            'price':        base['price'],
+            'change':       base.get('change'),
+            'changePct':    base.get('changePct'),
+            'volume':       base.get('volume'),
+            'mktCap':       base.get('mktCap'),
+            'marketStatus': base.get('marketStatus'),
+            'tradedAt':     base.get('tradedAt'),
+            'priceCagr5y':  extra['priceCagr5y'],
+            'divCagr5y':    extra['divCagr5y'],
+            'liveYield':    extra['liveYield'],
+            'dividendRate': extra['dividendRate'],
             'cachedAt':     datetime.now().strftime('%H:%M:%S'),
         }
         set_cached(f'KR:{code}', result)
-        return result
+        results[code] = result
 
-    except Exception as e:
-        return {'symbol': code, 'krCode': code, 'error': str(e)}
+    return results
 
 
-def kr_to_yf(code):
+def fetch_kr_quote_naver(code):
+    """한국 종목 1개 조회 (예전 이름 유지)"""
+    code = str(code).strip().zfill(6)
+    return fetch_kr_quotes([code]).get(code) or {
+        'symbol': code, 'krCode': code, 'error': '조회 실패'
+    }
+
+
+def kr_to_yf(code, market=None):
     """
-    한국 종목코드 → Yahoo Finance 심볼 변환
-    (미국 주식 조회 시에만 사용, 한국 주식은 네이버 크롤링 사용)
+    한국 종목코드 → Yahoo Finance 심볼.
+    네이버가 알려준 시장(KOSPI/KOSDAQ)이 있으면 그걸 쓴다.
+    없을 때만 코드 앞자리로 추정하는데, 이 추정은 정확하지 않다
+    (KOSPI에도 3·4로 시작하는 코드가 있음).
     """
-    code = code.strip().zfill(6)
-    kosdaq_prefixes = ('2', '3', '4', '5', '6', '7', '8', '9')
-    if code[0] in kosdaq_prefixes:
-        return f"{code}.KQ"
-    return f"{code}.KS"
+    code = str(code).strip().zfill(6)
+    if market:
+        m = str(market).upper()
+        if 'KOSDAQ' in m or m == 'KQ':
+            return f"{code}.KQ"
+        if 'KOSPI' in m or m == 'KS':
+            return f"{code}.KS"
+    return f"{code}.KQ" if code[0] in ('2', '3', '4', '5', '6', '7', '8', '9') else f"{code}.KS"
 
 
 @app.route('/kr')
