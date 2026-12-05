@@ -43,7 +43,8 @@ AUTH_USERS = _load_users()
 ADMIN_USER_FILE = os.path.join(BASE_DIR, 'admin_user.local.txt')
 ADMIN_USER = ''
 if os.path.exists(ADMIN_USER_FILE):
-    with open(ADMIN_USER_FILE, encoding='utf-8') as f:
+    # utf-8-sig: 메모장이나 PowerShell 이 BOM 을 붙여 저장해도 그대로 읽히게
+    with open(ADMIN_USER_FILE, encoding='utf-8-sig') as f:
         ADMIN_USER = f.read().strip()
 if not ADMIN_USER:
     print(f"[auth] 안내: {ADMIN_USER_FILE} 이(가) 없어 관리자 기능이 꺼집니다.")
