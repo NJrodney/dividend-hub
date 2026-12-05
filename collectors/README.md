@@ -1,0 +1,58 @@
+# 데이터 수집기
+
+허브가 읽는 JSON 3개(`analysis_tool_data.json`, `dart_dividend.json`, `market_data.json`)를
+만드는 스크립트입니다. 서버와 같은 폴더가 아니어도 되고, 실행한 폴더에 JSON을 씁니다.
+
+## 먼저 할 일 — API 키
+
+스크립트와 같은 폴더에 `api_keys.local.json` 을 만듭니다. 저장소에는 올라가지 않습니다.
+
+```json
+{
+  "ECOS": "발급받은키",
+  "DART": "발급받은키"
+}
+```
+
+- ECOS (한국은행 국고채 금리): https://ecos.bok.or.kr/api 에서 오픈API 인증키 신청
+- DART (배당 공시): https://opendart.fss.or.kr 에서 인증키 신청.
+  이미 계정이 있으면 인증키 신청/관리 > 오픈API 이용현황 에서 확인.
+  재발급 버튼은 없고, 마이페이지 > 탈퇴하기 로 탈퇴 후 재가입해야 새 키가 나옵니다.
+
+## 필요한 패키지
+
+```
+pip install requests finance-datareader beautifulsoup4
+```
+
+## 스크립트
+
+| 스크립트 | 걸리는 시간 | 하는 일 |
+|---|---|---|
+| `fetch_br_recent.py` | 10초 | 국고채 3년 금리만 갱신 → `analysis_tool_data.json` |
+| `ecos_dart_collector_v3.py --kind --pref` | 15분 | 전체 재수집 → JSON 3개 모두 새로 만듦 |
+| `fetch_all_prices.py` | 5~10분 | 현재가(`cp`) 채우기 → `market_data.json` |
+| `fetch_kind_highdiv.py` | 1분 | 분리과세 플래그만 갱신 (더하기만, 지우지 않음) |
+
+`ecos_dart_collector_v3.py` 의 인자는 `--kind`, `--all`, `--no-price`, `--pref`, `--pref-only` 입니다.
+
+## 실행 순서 주의
+
+`ecos_dart_collector_v3.py` 는 `market_data.json` 을 처음부터 새로 만들기 때문에 현재가(`cp`)가
+날아갑니다. 전체 재수집을 돌린 뒤에는 반드시 `fetch_all_prices.py` 를 다시 돌려야 합니다.
+
+```
+python ecos_dart_collector_v3.py --kind --pref
+python fetch_all_prices.py
+```
+
+윈도우 콘솔이 cp949 면 한글 출력에서 멈출 수 있습니다. `python -X utf8 <스크립트>` 로 돌리세요.
+
+## 알려진 문제
+
+- `market_data.json` 에 KOSPI200 표시(`k2`)가 채워지지 않습니다. 허브의 KOSPI 200 필터가
+  동작하지 않는 원인입니다.
+- `fetch_kind_highdiv.py` 는 종목명으로 매칭하기 때문에 사명이 바뀌면 못 찾습니다.
+  (예: 에스에프에이 → SFA, 케이카 → KG모빌리티플랫폼, 코윈테크 → 코윈로보틱스)
+- `dart_debug.py` 등 이 폴더에 없는 디버그 스크립트들은 실행 즉시 `dart_dividend.json` 을
+  결과로 덮어씁니다. 진단 목적으로 돌리지 마세요.
