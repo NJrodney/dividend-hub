@@ -853,6 +853,25 @@ function latestDY(s) {
 // 현재가 기반 시가배당률: DPS / 현재가 × 100
 // 전역: 안정성 점수 계산 (관심종목 신호 로직에서도 사용)
 // 연속지급 35 + 변동성 25 + 관측기간 20 + 감액이력 20
+// dart_dividend.json(STATE.dartData)에서 연도별 배당이력을 찾는다.
+// market_data.json 에는 최근 1개 연도만 있어서 안정성 점수를 못 낸다.
+// 이름이 먼저, 사명이 바뀐 종목은 종목코드로 다시 찾는다.
+function dartHist(name, code) {
+  const D = STATE.dartData;
+  if (!D) return null;
+  let d = D[name];
+  if (!d && code) {
+    if (!STATE._dartByCode) {
+      STATE._dartByCode = {};
+      for (const v of Object.values(D)) {
+        if (v && v.code) STATE._dartByCode[String(v.code).padStart(6, '0')] = v;
+      }
+    }
+    d = STATE._dartByCode[String(code).padStart(6, '0')];
+  }
+  return (d && d.years && d.years.length >= 2 && d.dps) ? d : null;
+}
+
 function calcStabilityScore(yrs, dps) {
   if (!yrs || !dps || yrs.length < 2) return null;
   const paired = yrs.map((y, i) => ({ y, dps: dps[i] || 0 }));
@@ -3106,16 +3125,21 @@ function renderScreener() {
       const dy = Array.isArray(s.d) ? (s.d.length ? s.d[s.d.length-1] : null)
                : (s.d != null ? s.d : null);
       const ratio = (dy != null && br != null && br > 0) ? dy / br : null;
-      // 관심종목에 split 설정 있으면 해당 비율로 보정, 없으면 원본 s.p 사용
+      // 연도별 배당이력은 dart_dividend.json 에서 가져온다.
+      // s.y 는 배당률 하나만 담긴 배열이라 안정성 점수를 낼 수 없다.
+      const hist  = dartHist(name, s.c);
+      const histY = hist ? hist.years : (s.y || []);
+      const histP = hist ? hist.dps   : (s.p || []);
+      // 관심종목에 split 설정 있으면 해당 비율로 보정
       const wl = STATE.stocks[name];
       const adjP = (wl && wl.split_ratio && wl.split_year)
-        ? (s.p || []).map((d, i) => {
-            const y = (s.y || [])[i];
+        ? histP.map((d, i) => {
+            const y = histY[i];
             return (y != null && y < Number(wl.split_year) && d) ? d / Number(wl.split_ratio) : d;
           })
-        : (s.p || []);
-      const stab = calcStabilityScore(s.y, adjP);
-      const yearsCount = s.y && s.y.length ? s.y.length : 0;
+        : histP;
+      const stab = calcStabilityScore(histY, adjP);
+      const yearsCount = histY && histY.length ? histY.length : 0;
       // 현재가: market_data의 cp 우선, 없으면 관심종목의 cp 사용
       const wlStock = STATE.stocks[name];
       const cp = s.cp || (wlStock && wlStock.cp) || null;
