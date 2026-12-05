@@ -251,18 +251,27 @@ def get_market_map():
                     m = market
                 market_map[code] = {"market": m, "kospi200": False}
 
-        # KOSPI200 조회 (별도 리스트)
+        # KOSPI200 조회
+        # FinanceDataReader의 StockListing('KOSPI200')은 지원이 끊겼다.
+        # KRX도 지수 구성종목을 무료로 주지 않아서, 코스피200을 그대로 담는
+        # KODEX 200의 투자종목정보(PDF)에서 받아온다. fetch_kospi200.py 참고.
         try:
-            df200 = fdr.StockListing('KOSPI200')
+            from fetch_kospi200 import get_kospi200_codes
+            codes200, _ymd = get_kospi200_codes()
             count200 = 0
-            for _, row in df200.iterrows():
-                code = str(row.get('Code', row.get('Symbol', ''))).zfill(6)
+            for code in (codes200 or []):
                 if code in market_map:
                     market_map[code]["kospi200"] = True
                     count200 += 1
-            print(f"  ✓ 시장구분: KOSPI/KOSDAQ/KONEX {len(market_map)}개 · KOSPI200 {count200}개")
+            if count200:
+                print(f"  ✓ 시장구분: KOSPI/KOSDAQ/KONEX {len(market_map)}개 · KOSPI200 {count200}개")
+            else:
+                print(f"  [경고] KOSPI200 명단을 못 받았습니다.")
+                print(f"         수집이 끝난 뒤 fetch_kospi200.py 를 따로 실행하세요.")
+                print(f"  ✓ 시장구분: {len(market_map)}개")
         except Exception as e:
             print(f"  [경고] KOSPI200 조회 실패: {e}")
+            print(f"         수집이 끝난 뒤 fetch_kospi200.py 를 따로 실행하세요.")
             print(f"  ✓ 시장구분: {len(market_map)}개")
     except Exception as e:
         print(f"  [경고] 시장 구분 조회 실패: {e}")

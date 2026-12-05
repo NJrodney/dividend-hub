@@ -785,6 +785,7 @@ async function autoLoadJsonFromServer() {
             d:  m.d ?? 0,     // 배당수익률 (renderScreener에서 s.d 사용)
             y:  [m.d ?? 0],   // 연도별 배당수익률 배열
             mk: m.mk,         // 시장구분
+            k2: m.k2 ?? null, // 코스피200 (시장 필터에서 사용)
             cp: m.cp ?? null, // 현재가
             cp_date: m.cp_date ?? null,  // 현재가 수집일
             pl: m.pl ?? 0,    // 최근 DPS (renderScreener에서 s.pl 사용)

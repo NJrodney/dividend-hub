@@ -10,3 +10,6 @@ __pycache__/
 # 수집기가 중간 저장하는 파일
 _progress.json
 warnings.log
+
+# 코스피200 명단 사본 (fetch_kospi200.py 가 만든다)
+kospi200.json
