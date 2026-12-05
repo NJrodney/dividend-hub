@@ -3062,9 +3062,13 @@ function renderScreener() {
     if (dy != null && dy > 25) return true;
     return false;
   };
-  const isSuspicious = (dy, yearsCount) => {
+  const isSuspicious = (dy, yearsCount, curDy) => {
     if (dy != null && dy >= 15 && dy <= 25) return true;
     if (yearsCount === 1 && dy != null && dy >= 8) return true;
+    // 현재가배당률이 공시배당률의 3배 이상이면 의심.
+    // 배당기준일 대비 주가가 크게 내려왔거나, 액면분할 뒤 과거 DPS 가 보정되지
+    // 않은 경우. 관심종목 신호 로직의 dy_gap 규칙과 같은 기준(3배).
+    if (dy != null && curDy != null && dy > 0 && curDy / dy >= 3) return true;
     return false;
   };
 
@@ -3086,7 +3090,8 @@ function renderScreener() {
       // 경고 플래그 (승인 여부 반영)
       const yearsCount = s.yrs && s.yrs.length ? s.yrs.length : 0;
       const rawClearError = isClearError(dy, latestDps);
-      const rawSuspicious = isSuspicious(dy, yearsCount);
+      const rawSuspicious = isSuspicious(dy, yearsCount, currentDy);
+      const dyGap = (dy && currentDy && dy > 0) ? currentDy / dy : null;
       const isApproved = !!(STATE.approvedWarnings && STATE.approvedWarnings[s.code]);
       return {
         name, code: s.code,
@@ -3106,6 +3111,7 @@ function renderScreener() {
         suspicious: isApproved ? false : rawSuspicious,
         rawClearError,
         rawSuspicious,
+        dyGap,
         isApproved,
         inWatchlist: true
       };
@@ -3148,7 +3154,8 @@ function renderScreener() {
       const currentDy = (cp && s.pl && cp > 0) ? (s.pl / cp * 100) : null;
       const currentRatio = (currentDy != null && brNow != null && brNow > 0) ? currentDy / brNow : null;
       const rawClearError = isClearError(dy, s.pl);
-      const rawSuspicious = isSuspicious(dy, yearsCount);
+      const rawSuspicious = isSuspicious(dy, yearsCount, currentDy);
+      const dyGap = (dy && currentDy && dy > 0) ? currentDy / dy : null;
       // 사용자가 "이상없음" 승인한 종목은 경고 해제
       const isApproved = !!(STATE.approvedWarnings && STATE.approvedWarnings[s.c]);
       return {
@@ -3171,6 +3178,7 @@ function renderScreener() {
         isApproved,
         rawClearError,
         rawSuspicious,
+        dyGap,
         inWatchlist: !!STATE.stocks[name]
       };
     });
@@ -3357,7 +3365,10 @@ function renderScreener() {
     } else if (o.clearError) {
       warnIcon = `<span title="데이터 오류 의심 · 배당률 ${o.latestDy?.toFixed(1)}% / DPS ${fmt(o.latestDps||0)}원 · 클릭 시 '확인됨'으로 표시" onclick="event.stopPropagation();toggleWarningApproval('${codeEsc}');" style="color:var(--danger);font-size:11px;margin-right:4px;cursor:pointer">⚠</span>`;
     } else if (o.suspicious) {
-      warnIcon = `<span title="이상치 가능 · 배당이력 ${o.yearsCount}년 / 배당률 ${o.latestDy?.toFixed(1)}% · 클릭 시 '확인됨'으로 표시" onclick="event.stopPropagation();toggleWarningApproval('${codeEsc}');" style="color:var(--warning);font-size:11px;margin-right:4px;cursor:pointer">⚠</span>`;
+      const gapTxt = (o.dyGap != null && o.dyGap >= 3)
+        ? ` / 현재가배당률이 공시의 ${o.dyGap.toFixed(1)}배`
+        : '';
+      warnIcon = `<span title="이상치 가능 · 배당이력 ${o.yearsCount}년 / 배당률 ${o.latestDy?.toFixed(1)}%${gapTxt} · 클릭 시 '확인됨'으로 표시" onclick="event.stopPropagation();toggleWarningApproval('${codeEsc}');" style="color:var(--warning);font-size:11px;margin-right:4px;cursor:pointer">⚠</span>`;
     }
 
     // 시장 배지: KOSPI200은 파란 K200, KOSDAQ/KONEX는 컬러 배지, KOSPI(일반)는 생략
