@@ -786,6 +786,7 @@ async function autoLoadJsonFromServer() {
             y:  [m.d ?? 0],   // 연도별 배당수익률 배열
             mk: m.mk,         // 시장구분
             cp: m.cp ?? null, // 현재가
+            cp_date: m.cp_date ?? null,  // 현재가 수집일
             pl: m.pl ?? 0,    // 최근 DPS (renderScreener에서 s.pl 사용)
             py: m.d ?? 0,     // 공시 배당수익률
             hd: m.hd ?? 0,    // 분리과세
@@ -3371,6 +3372,11 @@ function renderScreener() {
 
     const nameCell = `<td style="padding:6px 10px;font-weight:500">${warnIcon}${o.name}${o.isPref ? '<span class="pref-badge">우</span>' : ''}${o.isHighdiv ? '<span class="highdiv-badge">분</span>' : ''}${marketBadge} <span style="color:var(--txt3);font-family:var(--mono);font-size:11px">${o.code||''}</span></td>`;
 
+    // 현재가 (market_data 의 cp · 없으면 —)
+    const cpStr = o.currentPrice != null
+      ? `<span title="${o.currentPriceDate ? o.currentPriceDate + ' 종가' : '수집일 미기록'}">${fmt(o.currentPrice)}</span>`
+      : `<span style="color:var(--txt3)" title="현재가 없음 - fetch_all_prices.py 실행 필요">—</span>`;
+
     // 탭별 셀 구성
     let valueCells;
     if (STATE.screener === 'divy') {
@@ -3389,6 +3395,7 @@ function renderScreener() {
         : '—';
 
       valueCells = `
+        <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${cpStr}</td>
         <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${curDyStr}</td>
         <td style="padding:6px 10px;text-align:right;font-family:var(--mono);color:var(--txt3)">${pubDyStr}</td>
         <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${ratioStr}</td>`;
@@ -3403,6 +3410,7 @@ function renderScreener() {
         : '—';
 
       valueCells = `
+        <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${cpStr}</td>
         <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${dyStr}</td>
         <td style="padding:6px 10px;text-align:right;font-family:var(--mono)">${stabStr}</td>`;
     }
@@ -3442,11 +3450,13 @@ function renderScreener() {
   let headerCells;
   if (STATE.screener === 'divy') {
     headerCells = `
+      <th style="text-align:right;padding:6px 10px;font-weight:600" title="FDR 수집 종가 · market_data.json 의 cp">현재가</th>
       <th style="text-align:right;padding:6px 10px;font-weight:600" title="현재가 기준 배당률 (시가배당률)">시가배당률</th>
       <th style="text-align:right;padding:6px 10px;font-weight:600;color:var(--txt3)" title="공시 시점 배당률 (DART 기준)">공시배당률</th>
       <th style="text-align:right;padding:6px 10px;font-weight:600" title="배당률 ÷ 국채 3년 금리">국채시가배당률</th>`;
   } else {
     headerCells = `
+      <th style="text-align:right;padding:6px 10px;font-weight:600" title="FDR 수집 종가 · market_data.json 의 cp">현재가</th>
       <th style="text-align:right;padding:6px 10px;font-weight:600">배당률</th>
       <th style="text-align:right;padding:6px 10px;font-weight:600" title="클릭하면 세부 근거 표시">안정성 <span style="text-transform:none;color:var(--txt3);font-size:9px">↓ 클릭</span></th>`;
   }
