@@ -806,6 +806,21 @@ async function autoLoadJsonFromServer() {
   }
 
   if (loaded > 0) {
+    // 관심종목 동기화 (시장구분/코스피200/분리과세/우선주/현재가)
+    // 업로드 경로와 같은 처리. 이게 없으면 관심종목에 K200 배지가 안 붙는다.
+    if (STATE.allStocks && STATE.stocks) {
+      for (const [name, s] of Object.entries(STATE.stocks)) {
+        const m = STATE.allStocks[name];
+        if (!m) continue;
+        if (!s.cp && m.cp) { s.cp = m.cp; s.cp_updated = m.cp_date; }
+        if (!s.highdiv && (m.hd === 1 || m.hd === true)) s.highdiv = true;
+        if (!s.market && m.mk) {
+          s.market = m.mk === 1 ? 'KOSPI' : m.mk === 2 ? 'KOSDAQ' : m.mk === 3 ? 'KONEX' : null;
+        }
+        if (!s.kospi200 && (m.k2 === 1 || m.k2 === true)) s.kospi200 = true;
+        if (s.stock_type !== 'preferred' && m.t === 'pref') s.stock_type = 'preferred';
+      }
+    }
     // BR_RECENT 이상값 보정
     if (STATE.BR_RECENT > 100) STATE.BR_RECENT = STATE.BR_RECENT / 1000;
     save();
