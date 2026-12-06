@@ -756,14 +756,48 @@ async function autoLoadJsonFromServer() {
             sector:    d.sector,
             stockType: d.stock_type,
           };
+
+          // 연도별 EPS·BPS·배당성향, 그리고 그 해 PER·PBR
+          // (fetch_valuation.py 가 years_data 에 넣어준 값)
+          // PER = 그 해 주가 ÷ 그 해 EPS, PBR = 그 해 주가 ÷ 그 해 BPS.
+          // 주가(stk_price)는 배당기준일 주가를 역산한 값이라 배당을 준 해에만 있다.
+          // 그 해의 공시 기준 그대로라서 액면분할이 있어도 서로 어긋나지 않는다.
+          const yd = d.years_data || {};
+          const epsHist = {}, bpsHist = {}, poHist = {};
+          const perArr = [], pbrArr = [];
+          for (const y of years) {
+            const row = yd[y] || {};
+            if (row.eps != null && row.eps !== 0) epsHist[y] = row.eps;
+            if (row.bps != null && row.bps !== 0) bpsHist[y] = row.bps;
+            if (row.payout != null) poHist[y] = row.payout;
+            const px = row.stk_price;
+            if (px > 0 && row.eps > 0) perArr.push({ date: `${y}-12-31`, val: +(px / row.eps).toFixed(1) });
+            if (px > 0 && row.bps > 0) pbrArr.push({ date: `${y}-12-31`, val: +(px / row.bps).toFixed(2) });
+          }
+          perArr.reverse(); pbrArr.reverse();   // 최신 연도부터
+          STATE.dartData[name].epsHist = epsHist;
+          STATE.dartData[name].payout  = poHist;
+
           // 이미 관심종목에 있는 종목이면 배당 이력 즉시 연결
           if (STATE.stocks[name]) {
-            if (!STATE.stocks[name].dps || !STATE.stocks[name].dps.length) {
-              STATE.stocks[name].yrs = years;
-              STATE.stocks[name].dps = dps;
-              STATE.stocks[name].dy  = dy;
+            const st = STATE.stocks[name];
+            if (!st.dps || !st.dps.length) {
+              st.yrs = years;
+              st.dps = dps;
+              st.dy  = dy;
             }
-            if (d.highdiv) STATE.stocks[name].highdiv = true;
+            if (d.highdiv) st.highdiv = true;
+
+            // 상대가치 값도 채운다. 비어 있을 때만 — 손으로 넣은 값은 건드리지 않는다.
+            // rv.eps / rv.bps 는 일부러 넣지 않는다. 적정주가는 현재 EPS(cur_eps)로
+            // 계산해야 하고, 과거 EPS 는 분할 전 기준일 수 있어 주가와 단위가 다르다.
+            st.rv = st.rv || {};
+            if (Object.keys(epsHist).length &&
+                !(st.rv.eps_hist && Object.keys(st.rv.eps_hist).length)) st.rv.eps_hist = epsHist;
+            if (Object.keys(bpsHist).length &&
+                !(st.rv.bps_hist && Object.keys(st.rv.bps_hist).length)) st.rv.bps_hist = bpsHist;
+            if (perArr.length >= 3 && !(st.rv.per && st.rv.per.length)) st.rv.per = perArr;
+            if (pbrArr.length >= 3 && !(st.rv.pbr && st.rv.pbr.length)) st.rv.pbr = pbrArr;
           }
         }
         console.log(`dart_dividend 로드: ${Object.keys(STATE.dartData).length}개`);
@@ -792,6 +826,10 @@ async function autoLoadJsonFromServer() {
             py: m.d ?? 0,     // 공시 배당수익률
             hd: m.hd ?? 0,    // 분리과세
             t:  m.t ?? null,  // 종목 타입 (우선주 등)
+            // 현재 밸류에이션 (fetch_valuation.py --now 결과)
+            per: m.per ?? null, eps: m.eps ?? null,
+            pbr: m.pbr ?? null, bps: m.bps ?? null,
+            cper: m.cper ?? null, ceps: m.ceps ?? null,
           };
           cnt++;
         }
@@ -819,6 +857,13 @@ async function autoLoadJsonFromServer() {
         }
         if (!s.kospi200 && (m.k2 === 1 || m.k2 === true)) s.kospi200 = true;
         if (s.stock_type !== 'preferred' && m.t === 'pref') s.stock_type = 'preferred';
+        // 현재 밸류에이션 (fetch_valuation.py --now 결과).
+        // 밴드가 과거 실적 기준이라 여기도 실적 기준(trailing)을 쓴다.
+        // 추정값(cper/ceps)은 기준이 달라 섞지 않는다.
+        if (!s.cur_eps && m.eps > 0) s.cur_eps = m.eps;
+        if (!s.cur_per && m.per > 0) s.cur_per = m.per;
+        if (!s.cur_pbr && m.pbr > 0) s.cur_pbr = m.pbr;
+        if (!s.cur_bps && m.bps > 0) s.cur_bps = m.bps;
       }
     }
     // BR_RECENT 이상값 보정
@@ -3741,6 +3786,11 @@ function syncWatchlistFromMarket() {
     if (!s.kospi200 && (m.k2 === 1 || m.k2 === true)) { s.kospi200 = true; changed = true; }
     // 우선주도 동기화
     if (s.stock_type !== 'preferred' && m.t === 'pref') { s.stock_type = 'preferred'; changed = true; }
+    // 현재 밸류에이션 (실적 기준. 추정값은 밴드와 기준이 달라 섞지 않는다)
+    if (!s.cur_eps && m.eps > 0) { s.cur_eps = m.eps; changed = true; }
+    if (!s.cur_per && m.per > 0) { s.cur_per = m.per; changed = true; }
+    if (!s.cur_pbr && m.pbr > 0) { s.cur_pbr = m.pbr; changed = true; }
+    if (!s.cur_bps && m.bps > 0) { s.cur_bps = m.bps; changed = true; }
     if (changed) updated++;
   }
   save();
@@ -3974,8 +4024,8 @@ function drawPerPbrChart(s) {
     return { date: (p && p.date) || null, val, idx: i };
   }).filter(Boolean);
 
-  const perData = normalize(perRaw);
-  const pbrData = normalize(pbrRaw);
+  let perData = normalize(perRaw);
+  let pbrData = normalize(pbrRaw);
 
   if (!perData.length && !pbrData.length) {
     const panel = $('cht-panel-3');
@@ -3988,6 +4038,8 @@ function drawPerPbrChart(s) {
 
   // 날짜 → 상대 분기 라벨 변환 ("0분기", "-1분기", ...)
   const makeQLabel = (p, idx, total) => {
+    // 연 단위 자료(12-31)는 연도로 적는다. 분기 자료는 예전처럼 상대 분기로.
+    if (p && p.date && p.date.endsWith('-12-31')) return p.date.slice(0, 4) + '년';
     const relIdx = -(total - 1 - idx);
     return relIdx === 0 ? '0 (최근)' : `${relIdx}분기`;
   };
@@ -3999,6 +4051,20 @@ function drawPerPbrChart(s) {
   sortByDate(perData);
   sortByDate(pbrData);
 
+  // 두 선의 날짜가 다르면 날짜를 합쳐 같은 가로축에 놓는다.
+  // PBR 은 자료가 없는 해가 있어 PER 보다 점이 적다. 맞추지 않으면
+  // PBR 이 왼쪽 끝으로 몰려 엉뚱한 해에 그려진다.
+  if (perData.length && pbrData.length && perData[0].date && pbrData[0].date) {
+    const allDates = [...new Set([...perData, ...pbrData].map(p => p.date))].sort();
+    const spread = arr => {
+      const by = {};
+      arr.forEach(p => { by[p.date] = p; });
+      return allDates.map(dt => by[dt] || { date: dt, val: null });
+    };
+    perData = spread(perData);
+    pbrData = spread(pbrData);
+  }
+
   const perLabels = perData.map((p, i) => makeQLabel(p, i, perData.length));
   const pbrLabels = pbrData.map((p, i) => makeQLabel(p, i, pbrData.length));
   const perVals   = perData.map(p => p.val);
@@ -4008,7 +4074,10 @@ function drawPerPbrChart(s) {
   const curPer = s.cur_per || null;
   const curPbr = s.cur_pbr || null;
 
-  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+  const avg = arr => {
+    const v = arr.filter(x => x != null && x > 0);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
   const perAvg = avg(perVals), pbrAvg = avg(pbrVals);
 
   const datasets = [];
@@ -4021,7 +4090,7 @@ function drawPerPbrChart(s) {
       borderWidth: 2, pointRadius: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPer != null ? 7 : 3),
       pointBackgroundColor: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPer != null ? '#dc2626' : '#6366f1'),
       pointStyle: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPer != null ? 'star' : 'circle'),
-      fill: true, tension: 0.2, yAxisID: 'yPer',
+      fill: true, tension: 0.2, spanGaps: true, yAxisID: 'yPer',
       _labels: labelsWithCur
     });
     if (perAvg) datasets.push({
@@ -4040,7 +4109,7 @@ function drawPerPbrChart(s) {
       borderWidth: 2, pointRadius: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPbr != null ? 7 : 3),
       pointBackgroundColor: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPbr != null ? '#dc2626' : '#f59e0b'),
       pointStyle: valsWithCur.map((_, i) => i === valsWithCur.length - 1 && curPbr != null ? 'star' : 'circle'),
-      fill: true, tension: 0.2, yAxisID: 'yPbr',
+      fill: true, tension: 0.2, spanGaps: true, yAxisID: 'yPbr',
       _labels: labelsWithCur
     });
     if (pbrAvg) datasets.push({
@@ -4484,6 +4553,29 @@ function applyImport() {
       if (!STATE.stocks[name].D0 && latestDps) {
         STATE.stocks[name].D0 = latestDps;
       }
+
+      // 상대가치 값 채우기 (fetch_valuation.py 가 넣은 eps/bps/payout)
+      // 서버 자동로드 경로와 같은 처리. 비어 있을 때만 채운다.
+      {
+        const st = STATE.stocks[name];
+        const epsH = {}, bpsH = {}, perA = [], pbrA = [];
+        for (const y of allYrs) {
+          const row = yd[y] || {};
+          if (row.eps != null && row.eps !== 0) epsH[y] = row.eps;
+          if (row.bps != null && row.bps !== 0) bpsH[y] = row.bps;
+          const px = row.stk_price;
+          if (px > 0 && row.eps > 0) perA.push({ date: `${y}-12-31`, val: +(px / row.eps).toFixed(1) });
+          if (px > 0 && row.bps > 0) pbrA.push({ date: `${y}-12-31`, val: +(px / row.bps).toFixed(2) });
+        }
+        perA.reverse(); pbrA.reverse();
+        st.rv = st.rv || {};
+        if (Object.keys(epsH).length &&
+            !(st.rv.eps_hist && Object.keys(st.rv.eps_hist).length)) st.rv.eps_hist = epsH;
+        if (Object.keys(bpsH).length &&
+            !(st.rv.bps_hist && Object.keys(st.rv.bps_hist).length)) st.rv.bps_hist = bpsH;
+        if (perA.length >= 3 && !(st.rv.per && st.rv.per.length)) st.rv.per = perA;
+        if (pbrA.length >= 3 && !(st.rv.pbr && st.rv.pbr.length)) st.rv.pbr = pbrA;
+      }
       dividendsUpdated++;
     }
   }
@@ -4559,6 +4651,11 @@ function applyImport() {
       }
       if (!s.kospi200 && (m.k2 === 1 || m.k2 === true)) s.kospi200 = true;
       if (s.stock_type !== 'preferred' && m.t === 'pref') s.stock_type = 'preferred';
+      // 현재 밸류에이션 (실적 기준. 추정값은 밴드와 기준이 달라 섞지 않는다)
+      if (!s.cur_eps && m.eps > 0) s.cur_eps = m.eps;
+      if (!s.cur_per && m.per > 0) s.cur_per = m.per;
+      if (!s.cur_pbr && m.pbr > 0) s.cur_pbr = m.pbr;
+      if (!s.cur_bps && m.bps > 0) s.cur_bps = m.bps;
     }
   }
   const wlSyncTotal = wlSynced.price + wlSynced.hd + wlSynced.mk;
