@@ -695,15 +695,12 @@ function load() {
 
 // ── 서버에서 JSON 자동 로드 ────────────────────────────────
 async function autoLoadJsonFromServer() {
-  // allStocks가 없거나 비어있으면 서버에서 로드
-  // 서버(Railway)에서 접근 시 항상 최신 데이터 로드
-  // 로컬호스트가 아니면 무조건 서버에서 받아옴
-  const isCloud = window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
-  const needsLoad = isCloud || !STATE.allStocks || Object.keys(STATE.allStocks).length === 0;
-  if (!needsLoad) return;
+  // 서버로 열었으면 늘 서버 자료를 받는다. 주소가 localhost 든
+  // 집 주소든 같다. 전에는 localhost 일 때만 5000번 포트를 찾아서,
+  // 8080 으로 열면 자료를 못 받고 페이지에 박힌 옛 자료가 남았다.
+  if (window.location.protocol === 'file:') return;   // 파일로 열면 서버가 없다
 
-  const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000' : window.location.origin;
+  const base = window.location.origin;
 
   const files = [
     { url: `${base}/data/analysis_tool_data.json`, key: 'analysis' },
@@ -2270,9 +2267,9 @@ function renderDetail() {
 // ══════════════════════════════════════════════════════
 // 실시간 조회 — 로컬 서버 연동 (server.py)
 // ══════════════════════════════════════════════════════
-const KR_SERVER = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  ? 'http://localhost:5000'
-  : window.location.origin;
+// 페이지를 내준 그 서버에 묻는다. 전에는 localhost 일 때 5000번 포트를
+// 찾아서, 8080 으로 열면 실시간 조회가 안 됐다.
+const KR_SERVER = window.location.origin;
 const krLiveCache = {}; // { code: { price, change, changePct, priceCagr5y, divCagr5y, ... } }
 
 async function loadKrQuotes() {
@@ -2474,8 +2471,7 @@ const KR_BENCHMARKS = [
 // 벤치마크 ETF 자동 조회
 async function autoLoadBenchmark() {
   const bmCodes = KR_BENCHMARKS.flatMap(g => g.items.map(b => b.code));
-  const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000' : window.location.origin;
+  const base = KR_SERVER;
 
   try {
     const res = await fetch(`${base}/kr/quotes`, {
