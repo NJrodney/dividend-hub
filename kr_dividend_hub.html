@@ -416,10 +416,6 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
   <div class="main">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <div class="sec-lbl" style="margin:0">내 포트폴리오 / 관심종목</div>
-      <div style="display:flex;gap:6px">
-        <button onclick="copyStockCodes()" title="관심종목의 종목코드 목록을 복사 (Python 스크립트 입력용)">📋 코드 복사</button>
-        <button onclick="openPriceImport()" title="Python 스크립트로 생성한 prices.json 업로드">💹 가격 업데이트</button>
-      </div>
     </div>
 
     <!-- 모바일 전용: 종목 추가 버튼 + 카드 리스트 -->
@@ -538,29 +534,6 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
   </div>
 </div>
 
-<!-- Price Import Modal -->
-<div class="mdl-bg" id="mdl-price" onclick="if(event.target===this)closeMdl('mdl-price')">
-  <div class="mdl" style="max-width: 560px;">
-    <h3>💹 현재가 일괄 업데이트</h3>
-    <p style="font-size: 12px; color: var(--txt2); margin-bottom: 10px; line-height: 1.6;">
-      Python 스크립트 <code>fetch_prices.py</code>로 생성한 <code>prices.json</code>을 업로드하거나
-      아래에 직접 붙여넣으세요.<br>
-      형식: <code>{"005930": 77300, "033780": 118000, ...}</code> 또는 Python 스크립트 출력 형식
-    </p>
-    <div style="margin-bottom: 10px;">
-      <input type="file" id="price-file" accept=".json,application/json" onchange="loadPriceFile(event)"
-        style="font-size:12px;padding:6px;width:100%;border:1px dashed var(--bd2);border-radius:6px;background:var(--bg);cursor:pointer">
-    </div>
-    <textarea id="price-txt" placeholder='{"005930": 77300, "033780": 118000}'></textarea>
-    <div id="price-msg" style="font-size: 11px; margin-top: 6px; min-height: 14px;"></div>
-    <div class="mdl-actions">
-      <button onclick="closeMdl('mdl-price')">취소</button>
-      <button class="sb-add" style="width: auto; padding: 7px 16px;" onclick="applyPriceImport()">적용</button>
-    </div>
-  </div>
-</div>
-
-<!-- RV Edit Modal -->
 <div class="mdl-bg" id="mdl-rv" onclick="if(event.target===this)closeMdl('mdl-rv')">
   <div class="mdl" style="max-width:680px">
     <h3 id="rv-title">상대가치 편집</h3>
@@ -1614,9 +1587,6 @@ function renderWatchlist() {
     total: names.length,
     hasPrice: 0,
     hasHighdiv: 0,
-    couldSyncPrice: 0,
-    couldSyncHighdiv: 0,
-    couldSyncMarket: 0,
   };
   for (const n of names) {
     const s = STATE.stocks[n];
@@ -1624,9 +1594,6 @@ function renderWatchlist() {
     if (s.cp) diag.hasPrice++;
     if (s.highdiv) diag.hasHighdiv++;
     if (m) {
-      if (!s.cp && m.cp) diag.couldSyncPrice++;
-      if (!s.highdiv && (m.hd === 1 || m.hd === true)) diag.couldSyncHighdiv++;
-      if (!s.market && m.mk) diag.couldSyncMarket++;
     }
   }
   // BR_RECENT 없으면 최근 연도 BR 사용
@@ -1635,15 +1602,9 @@ function renderWatchlist() {
   const brRecentLabel = brRecentVal
     ? `<span style="color:var(--success)">최근국채 ${brRecentVal.toFixed(2)}%</span> <span style="color:var(--txt3);font-size:10px">(${brRecentSrc})</span>`
     : `<span style="color:var(--warning)">국채 데이터 없음 — analysis_tool_data.json 업로드 필요</span>`;
-  const syncBtn = (diag.couldSyncPrice + diag.couldSyncHighdiv + diag.couldSyncMarket) > 0
-    ? `<a href="#" onclick="syncWatchlistFromMarket();return false;" style="color:var(--info);margin-left:8px;font-size:11px">↺ 동기화</a>`
-    : '';
   const diagHtml = `<div style="font-size:12px;color:var(--txt2);padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;margin-bottom:10px">
     <b style="color:var(--txt1)">📊 관심종목 상태</b>
-    <div style="margin-top:4px">${brRecentLabel} · 관심종목 ${diag.total}개 중 현재가 ${diag.hasPrice}개 · 분리과세 ${diag.hasHighdiv}개 ${syncBtn}</div>
-    ${(diag.couldSyncPrice + diag.couldSyncHighdiv + diag.couldSyncMarket) > 0
-      ? `<div style="margin-top:4px;color:#b45309;font-weight:500">⚠ 동기화 가능: 현재가 +${diag.couldSyncPrice}, 분리과세 +${diag.couldSyncHighdiv}, 시장 +${diag.couldSyncMarket}</div>`
-      : ''}
+    <div style="margin-top:4px">${brRecentLabel} · 관심종목 ${diag.total}개 중 현재가 ${diag.hasPrice}개 · 분리과세 ${diag.hasHighdiv}개</div>
   </div>`;
 
   const rows = names.map(n => {
@@ -1918,7 +1879,7 @@ function renderDDMSection(s) {
         style="font-size:11px;padding:5px 14px;background:#2563eb;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:600">
         🔗 DDM 상세분석 열기 →
       </button>
-      <div style="font-size:10px;color:var(--txt3);margin-top:3px">ddm_valuation_7_11.html이 같은 폴더에 있어야 합니다</div>
+      <div style="font-size:10px;color:var(--txt3);margin-top:3px">새 창에서 열립니다</div>
     </div>
   </div>`;
 }
@@ -3748,37 +3709,6 @@ function addToWatchlist(name) {
   save(); renderAll();
 }
 
-// 관심종목을 allStocks에서 일괄 동기화 (현재가/분리과세/시장/우선주)
-function syncWatchlistFromMarket() {
-  if (!STATE.allStocks) {
-    alert('전체 시장 데이터가 없습니다. market_data.json을 먼저 업로드하세요.');
-    return;
-  }
-  let updated = 0, priceAdded = 0, hdAdded = 0, mkAdded = 0;
-  for (const [name, s] of Object.entries(STATE.stocks)) {
-    const m = STATE.allStocks[name];
-    if (!m) continue;
-    let changed = false;
-    if (!s.cp && m.cp) { s.cp = m.cp; s.cp_updated = m.cp_date; priceAdded++; changed = true; }
-    if (!s.highdiv && (m.hd === 1 || m.hd === true)) { s.highdiv = true; hdAdded++; changed = true; }
-    if (!s.market && m.mk) {
-      s.market = m.mk === 1 ? 'KOSPI' : m.mk === 2 ? 'KOSDAQ' : m.mk === 3 ? 'KONEX' : null;
-      mkAdded++; changed = true;
-    }
-    if (!s.kospi200 && (m.k2 === 1 || m.k2 === true)) { s.kospi200 = true; changed = true; }
-    // 우선주도 동기화
-    if (s.stock_type !== 'preferred' && m.t === 'pref') { s.stock_type = 'preferred'; changed = true; }
-    // 현재 밸류에이션 (실적 기준. 추정값은 밴드와 기준이 달라 섞지 않는다)
-    if (!s.cur_eps && m.eps > 0) { s.cur_eps = m.eps; changed = true; }
-    if (!s.cur_per && m.per > 0) { s.cur_per = m.per; changed = true; }
-    if (!s.cur_pbr && m.pbr > 0) { s.cur_pbr = m.pbr; changed = true; }
-    if (!s.cur_bps && m.bps > 0) { s.cur_bps = m.bps; changed = true; }
-    if (changed) updated++;
-  }
-  save();
-  renderAll();
-  alert(`동기화 완료\n\n업데이트: ${updated}개 종목\n· 현재가 +${priceAdded}\n· 분리과세 +${hdAdded}\n· 시장구분 +${mkAdded}`);
-}
 
 // ── Actions ────────────────────────────────────────────────
 function selectStock(name) {
@@ -3822,105 +3752,11 @@ function editStock(name) {
 // ── Modals ─────────────────────────────────────────────────
 function openImport() { $('mdl-import').classList.add('on'); $('import-txt').focus(); }
 function openAdd() { $('mdl-add').classList.add('on'); $('add-name').focus(); }
-function openPriceImport() { $('mdl-price').classList.add('on'); $('price-txt').focus(); }
 function closeMdl(id) { $(id).classList.remove('on'); }
 
-// ── 종목 코드 복사 ─────────────────────────────────────
-function copyStockCodes() {
-  const names = Object.keys(STATE.stocks);
-  if (!names.length) {
-    alert('관심종목이 없습니다.');
-    return;
-  }
-  const codes = names
-    .map(n => STATE.stocks[n].code)
-    .filter(c => c && /^\d{6}$/.test(c));
-
-  if (!codes.length) {
-    alert('종목코드가 유효한 관심종목이 없습니다.');
-    return;
-  }
-
-  const text = codes.join(',');
-  navigator.clipboard.writeText(text).then(() => {
-    alert(`✓ ${codes.length}개 종목코드 복사됨:\n\n${text}\n\nPython 스크립트(fetch_prices.py)에 붙여넣어 실행하세요.`);
-  }).catch(() => {
-    prompt('복사가 안 됩니다. 아래 텍스트를 수동으로 복사하세요:', text);
-  });
-}
 
 // ── 현재가 일괄 업데이트 ───────────────────────────────
-function loadPriceFile(ev) {
-  const file = ev.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    $('price-txt').value = e.target.result;
-    $('price-msg').innerHTML = `<span style="color:var(--txt2)">📄 ${file.name} 로드됨</span>`;
-  };
-  reader.readAsText(file, 'utf-8');
-}
 
-function applyPriceImport() {
-  let raw = $('price-txt').value.trim();
-  const msg = $('price-msg');
-  if (!raw) { msg.innerHTML = '<span style="color:var(--danger)">내용을 입력하세요.</span>'; return; }
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
-
-  let data;
-  try { data = JSON.parse(raw); }
-  catch(e) { msg.innerHTML = `<span style="color:var(--danger)">JSON 파싱 실패: ${e.message}</span>`; return; }
-
-  // 두 형식 지원:
-  //  (1) {"005930": 77300, ...} — 단순 맵
-  //  (2) {"updated_at":..., "prices":{"005930":{"price":77300,"name":"..."}}}
-  let priceMap = {};
-  if (data.prices && typeof data.prices === 'object') {
-    for (const [code, info] of Object.entries(data.prices)) {
-      priceMap[code] = typeof info === 'number' ? info : (info.price || info.close || null);
-    }
-  } else {
-    for (const [code, val] of Object.entries(data)) {
-      if (typeof val === 'number') priceMap[code] = val;
-      else if (val && typeof val === 'object' && val.price) priceMap[code] = val.price;
-    }
-  }
-
-  // 종목코드 → 종목명 매칭
-  const codeToName = {};
-  for (const [n, s] of Object.entries(STATE.stocks)) {
-    if (s.code) codeToName[s.code] = n;
-  }
-
-  let updated = 0, missed = [];
-  for (const [code, price] of Object.entries(priceMap)) {
-    const paddedCode = code.padStart(6, '0');
-    const name = codeToName[paddedCode] || codeToName[code];
-    if (name && typeof price === 'number' && price > 0) {
-      STATE.stocks[name].cp = price;
-      STATE.stocks[name].cp_updated = new Date().toISOString().slice(0, 10);
-      updated++;
-    } else if (!name) {
-      missed.push(code);
-    }
-  }
-
-  if (updated === 0) {
-    msg.innerHTML = `<span style="color:var(--danger)">업데이트된 종목이 없습니다.<br>
-      입력된 코드: ${Object.keys(priceMap).slice(0, 5).join(', ')}...<br>
-      관심종목 코드와 매칭 확인 필요</span>`;
-    return;
-  }
-
-  save(); renderAll();
-  let missedMsg = missed.length ? `<br><span style="color:var(--warning)">⚠ ${missed.length}개 종목 코드 미매칭 (${missed.slice(0,3).join(',')}${missed.length>3?'...':''})</span>` : '';
-  msg.innerHTML = `<span style="color:var(--success)">✓ ${updated}개 종목 현재가 업데이트 완료</span>${missedMsg}`;
-  setTimeout(() => {
-    closeMdl('mdl-price');
-    $('price-txt').value = ''; msg.innerHTML = '';
-    const fi = $('price-file'); if (fi) fi.value = '';
-  }, 1500);
-}
 
 // ── 백업 Export/Import ────────────────────────────────────
 function exportBackup() {

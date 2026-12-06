@@ -785,6 +785,17 @@ def kr_index():
     return send_from_directory(BASE_DIR, 'kr_dividend_hub.html')
 
 
+@app.route('/ddm_valuation_7_11.html')
+@app.route('/ddm')
+def ddm_index():
+    """DDM 밸류에이션 HTML 서빙.
+
+    허브의 'DDM 상세분석 열기' 버튼이 이 주소를 연다. 전에는 서버가
+    안 내줘서 404 였다.
+    """
+    return send_from_directory(BASE_DIR, 'ddm_valuation_7_11.html')
+
+
 # ── JSON 데이터 파일 서빙 ─────────────────────────────────
 @app.route('/data/<filename>')
 def serve_data(filename):
