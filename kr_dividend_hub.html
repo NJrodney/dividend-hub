@@ -408,10 +408,9 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
     <input type="text" id="sb-search" placeholder="🔍 종목 검색" oninput="filterWL(this.value)">
     <div class="sb-h" style="display:flex;justify-content:space-between;align-items:center">
       <span>관심 종목 <span id="sb-count" style="color:var(--txt3);font-weight:400">(0)</span></span>
-      <button onclick="clearAllWatchlist()" style="font-size:10px;padding:3px 7px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:4px" title="모든 관심종목을 한 번에 제거">전체 제거</button>
+      <button onclick="clearAllStocks()" style="font-size:10px;padding:3px 7px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:4px" title="모든 관심종목을 한 번에 제거">전체 제거</button>
     </div>
     <div id="sb-list"></div>
-    <button class="sb-add" onclick="openAdd()">＋ 관심종목 추가</button>
   </div>
 
   <div class="main">
@@ -425,8 +424,6 @@ input:focus { outline: none; border-color: var(--info); box-shadow: 0 0 0 3px rg
 
     <!-- 모바일 전용: 종목 추가 버튼 + 카드 리스트 -->
     <div id="kr-mobile-toolbar" style="display:none;gap:8px;margin-bottom:10px;align-items:center">
-      <button onclick="openAdd()" style="background:var(--info);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;flex:1">＋ 종목 추가</button>
-      <button onclick="loadKrQuotes()" style="background:var(--info);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600">⚡ 실시간</button>
       <button onclick="clearAllStocks()" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600">🗑 전체삭제</button>
     </div>
     <div id="kr-mobile-cards"></div>
@@ -1475,7 +1472,8 @@ function renderKrMobileCards() {
   const cardList = document.getElementById('kr-mobile-cards');
   if (!cardList) return;
 
-  if (toolbar) toolbar.style.display = 'flex';
+  // 모바일 전용 줄이다. PC 에서는 왼쪽 목록의 전체 제거를 쓴다.
+  if (toolbar) toolbar.style.display = isMobile() ? 'flex' : 'none';
   const names = getOrderedStocks();
 
   if (!names.length) {
@@ -1600,15 +1598,6 @@ function renderSidebar() {
       <span onclick="event.stopPropagation();removeStock('${n}')" style="cursor:pointer;color:#dc2626;font-size:11px;padding:2px 4px;opacity:0.5" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.5" title="제거">✕</span>
     </div>`;
   }).join('');
-}
-
-function clearAllWatchlist() {
-  const count = Object.keys(STATE.stocks).length;
-  if (count === 0) { alert('관심종목이 비어있습니다.'); return; }
-  if (!confirm(`관심종목 ${count}개를 모두 제거하시겠습니까?\n\n(국채금리와 시장 스크리너 데이터는 유지됩니다)`)) return;
-  STATE.stocks = {};
-  STATE.selectedStock = null;
-  save(); renderAll();
 }
 
 function renderWatchlist() {
@@ -2062,7 +2051,7 @@ function renderRVSection(s) {
     return `<div style="margin-top:16px">
       <div class="sec-lbl" style="margin:0 0 8px 0;display:flex;justify-content:space-between">
         <span>📊 상대가치 평가</span>
-        <button onclick="openRVEdit('${STATE.selectedStock}')" style="font-size:10px;padding:3px 8px">＋ EPS·PER·PBR 입력</button>
+        <button onclick="openRVEdit('${STATE.selectedStock}')" style="font-size:10px;padding:3px 8px">✎ EPS·PER·PBR</button>
       </div>
       <div style="font-size:12px;color:var(--txt3);padding:12px;background:var(--bg2);border-radius:8px;text-align:center">
         EPS·BPS 및 PER/PBR 역사 데이터 미입력 · 편집 버튼으로 추가
@@ -2101,10 +2090,7 @@ function renderRVSection(s) {
   return `<div style="margin-top:16px">
     <div class="sec-lbl" style="margin:0 0 6px 0;display:flex;justify-content:space-between;align-items:center">
       <span>📊 상대가치 평가</span>
-      <div style="display:flex;gap:6px">
-        <button onclick="openDDMValuation('${STATE.selectedStock}')" style="font-size:10px;padding:3px 8px;background:var(--info);color:#fff;border:none;border-radius:4px;cursor:pointer" title="DDM Valuation 상세 분석 파일 열기">🔗 DDM 분석</button>
-        <button onclick="openRVEdit('${STATE.selectedStock}')" style="font-size:10px;padding:3px 8px">✎ RV 편집</button>
-      </div>
+      <button onclick="openRVEdit('${STATE.selectedStock}')" style="font-size:10px;padding:3px 8px">✎ EPS·PER·PBR</button>
     </div>
     <div style="background:var(--bg2);border-radius:8px;padding:12px;display:grid;grid-template-columns:${rv.perBand && rv.pbrBand ? '1fr 1fr' : '1fr'};gap:14px">
       ${rv.perBand ? mkBand(rv.perBand, 'PER', rv.curPer) : ''}
@@ -2908,7 +2894,7 @@ function drawEpsChart(s) {
     if (panel) {
       const noEpsNote = document.createElement('div');
       noEpsNote.style.cssText = 'font-size:11px;color:var(--warning);padding:4px 0;text-align:center';
-      noEpsNote.textContent = '⚠ EPS 없음 — RV 편집 → 탭0에서 연도별 EPS 입력 시 배당성향 표시';
+      noEpsNote.textContent = '⚠ EPS 없음 — EPS·PER·PBR 창의 첫 탭에서 연도별 EPS 를 넣으면 배당성향이 보입니다';
       panel.insertAdjacentElement('afterbegin', noEpsNote);
     }
   }
@@ -4031,7 +4017,7 @@ function drawPerPbrChart(s) {
     const panel = $('cht-panel-3');
     if (panel) panel.innerHTML = `<div style="display:flex;height:100%;align-items:center;justify-content:center;color:var(--txt3);font-size:12px;text-align:center">
       PER·PBR 데이터 없음<br><br>
-      <span style="font-size:11px">RV 편집 → 두 번째 탭에서<br>분기별 숫자를 한 줄씩 입력하세요</span>
+      <span style="font-size:11px">EPS·PER·PBR 창의 두 번째 탭에서<br>숫자를 한 줄씩 넣으세요</span>
     </div>`;
     return;
   }
